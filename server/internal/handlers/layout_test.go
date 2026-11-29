@@ -72,9 +72,10 @@ func TestLayoutIsTheSharedTheme(t *testing.T) {
 	require.Len(t, css, 7)
 	assert.True(t, strings.HasPrefix(css[0], "/static/theme/css/tokens.css?v="))
 	assert.True(t, strings.HasPrefix(css[4], "/static/expenser/css/styles.css?v="))
-	require.Len(t, js, 3)
+	require.Len(t, js, 4)
 	assert.True(t, strings.HasPrefix(js[0], "/static/theme/js/htmx.min.js?v="), "one htmx: the theme's")
-	assert.True(t, strings.HasPrefix(js[2], "/static/expenser/js/main.js?v="))
+	assert.True(t, strings.HasPrefix(js[2], "/static/theme/js/remote.js?v="), "the TV remote moves like in every app")
+	assert.True(t, strings.HasPrefix(js[3], "/static/expenser/js/main.js?v="))
 }
 
 func TestLayoutUnknownNameShowsHome(t *testing.T) {

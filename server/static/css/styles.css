@@ -324,7 +324,6 @@ th {
 .expenses-table input:focus,
 .expenses-table select:focus {
   border-color: var(--bg-sec);
-  outline: none;
 }
 
 /* Expense rows: whole row opens the edit form */
@@ -1526,7 +1525,6 @@ tr:hover .row-actions,
 .sheet .new-expense-form input:not([type="radio"]):focus,
 .sheet .new-expense-form select:focus,
 .sheet .new-expense-form textarea:focus {
-  outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
@@ -2694,7 +2692,6 @@ tr:hover .row-actions,
   border-color: var(--accent);
   transform: translateY(-1px);
   box-shadow: 0 8px 22px oklch(0 0 0 / 0.12);
-  outline: none;
 }
 
 .home-card-head {
