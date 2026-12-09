@@ -23,15 +23,15 @@ func TestGetExpenseByIDReturnsTypeID(t *testing.T) {
 	user := &testUser{DisplayName: "TypeIDTester"}
 	require.NoError(t, testDB.AddTestUser(context.Background(), user))
 
-	house := &models.HouseExpense{UtilityTypeID: 2, Amount: 10, ExpenseDate: time.Now(), Metadata: []byte("{}"), CreatedBy: user.ID}
-	require.NoError(t, testDB.CreateHouseExpense(context.Background(), house))
-	gotHouse, err := testDB.GetHouseExpenseByID(context.Background(), house.ID, user.ID)
+	house := &models.Expense{Section: models.SectionHouse, TypeID: 2, Amount: 10, Date: time.Now(), Metadata: []byte("{}"), CreatedBy: user.ID}
+	require.NoError(t, testDB.CreateExpense(context.Background(), house))
+	gotHouse, err := testDB.GetExpenseByID(context.Background(), models.SectionHouse, house.ID, user.ID)
 	require.NoError(t, err)
-	assert.Equal(t, 2, gotHouse.UtilityTypeID)
+	assert.Equal(t, 2, gotHouse.TypeID)
 
-	car := &models.CarExpense{ExpenseTypeID: 3, Amount: 10, Date: time.Now(), Metadata: []byte("{}"), CreatedBy: user.ID}
-	require.NoError(t, testDB.CreateCarExpense(context.Background(), car))
-	gotCar, err := testDB.GetCarExpenseByID(context.Background(), car.ID, user.ID)
+	car := &models.Expense{Section: models.SectionCar, TypeID: 3, Amount: 10, Date: time.Now(), Metadata: []byte("{}"), CreatedBy: user.ID}
+	require.NoError(t, testDB.CreateExpense(context.Background(), car))
+	gotCar, err := testDB.GetExpenseByID(context.Background(), models.SectionCar, car.ID, user.ID)
 	require.NoError(t, err)
-	assert.Equal(t, 3, gotCar.ExpenseTypeID)
+	assert.Equal(t, 3, gotCar.TypeID)
 }

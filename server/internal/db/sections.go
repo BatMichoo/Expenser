@@ -29,28 +29,18 @@ func expenseTableFor(s models.Section) (expenseTable, error) {
 	return expenseTable{}, fmt.Errorf("section %q: %w", s, models.ErrInvalidCategory)
 }
 
-// GetSectionTypes lists the expense types of the house or car section.
+// GetSectionTypes lists the expense types of the house or car section in
+// ID order.
 func (db *DB) GetSectionTypes(ctx context.Context, s models.Section) ([]models.TypeOption, error) {
-	var opts []models.TypeOption
-	switch s {
-	case models.SectionHouse:
-		types, err := db.GetHouseUtilityTypes(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, t := range types {
-			opts = append(opts, models.TypeOption{ID: t.ID, Name: t.Name})
-		}
-	case models.SectionCar:
-		types, err := db.GetCarExpenseTypes(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, t := range types {
-			opts = append(opts, models.TypeOption{ID: t.ID, Name: t.Name})
-		}
-	default:
-		return nil, fmt.Errorf("section %q: %w", s, models.ErrInvalidCategory)
+	t, err := expenseTableFor(s)
+	if err != nil {
+		return nil, err
 	}
-	return opts, nil
+	types, err := queryAll(ctx, db.conn, func(r rowScanner, o *models.TypeOption) error {
+		return r.Scan(&o.ID, &o.Name)
+	}, `SELECT id, name FROM `+t.TypeTable+` ORDER BY id`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch %s types: %w", s, err)
+	}
+	return types, nil
 }

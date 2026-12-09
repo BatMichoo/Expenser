@@ -44,9 +44,9 @@ func TestBillTypeTotal(t *testing.T) {
 		amount float64
 		at     time.Time
 	}{{2, 58, day(2025, 11, 10)}, {2, 2, day(2025, 11, 28)}, {3, 99, day(2025, 11, 10)}, {2, 70, day(2025, 12, 1)}} {
-		require.NoError(t, db.CreateHouseExpense(context.Background(), &models.HouseExpense{UtilityTypeID: e.typeID, Amount: e.amount, ExpenseDate: e.at, Metadata: []byte("{}"), CreatedBy: userID}))
+		require.NoError(t, db.CreateExpense(context.Background(), &models.Expense{Section: models.SectionHouse, TypeID: e.typeID, Amount: e.amount, Date: e.at, Metadata: []byte("{}"), CreatedBy: userID}))
 	}
-	require.NoError(t, db.CreateCarExpense(context.Background(), &models.CarExpense{ExpenseTypeID: 2, Amount: 300, Date: day(2025, 11, 5), Metadata: []byte("{}"), CreatedBy: userID}))
+	require.NoError(t, db.CreateExpense(context.Background(), &models.Expense{Section: models.SectionCar, TypeID: 2, Amount: 300, Date: day(2025, 11, 5), Metadata: []byte("{}"), CreatedBy: userID}))
 
 	nov := time.Date(2025, 11, 1, 0, 0, 0, 0, time.Local)
 	dec := time.Date(2025, 12, 1, 0, 0, 0, 0, time.Local)
@@ -70,21 +70,21 @@ func TestHouseAndCarTotalsSubtractDiscounts(t *testing.T) {
 	db, userID := setupMonthTestDB(t)
 	ctx := context.Background()
 	at := day(2026, 9, 5)
-	require.NoError(t, db.CreateHouseExpense(context.Background(), &models.HouseExpense{UtilityTypeID: 2, Amount: 100, DiscountAmount: 10, ExpenseDate: at, Metadata: []byte("{}"), CreatedBy: userID}))
-	require.NoError(t, db.CreateHouseExpense(context.Background(), &models.HouseExpense{UtilityTypeID: 2, Amount: 20, ExpenseDate: at, Metadata: []byte("{}"), CreatedBy: userID}))
-	require.NoError(t, db.CreateCarExpense(context.Background(), &models.CarExpense{ExpenseTypeID: 1, Amount: 50, DiscountAmount: 5, Date: at, Metadata: []byte("{}"), CreatedBy: userID}))
+	require.NoError(t, db.CreateExpense(context.Background(), &models.Expense{Section: models.SectionHouse, TypeID: 2, Amount: 100, DiscountAmount: 10, Date: at, Metadata: []byte("{}"), CreatedBy: userID}))
+	require.NoError(t, db.CreateExpense(context.Background(), &models.Expense{Section: models.SectionHouse, TypeID: 2, Amount: 20, Date: at, Metadata: []byte("{}"), CreatedBy: userID}))
+	require.NoError(t, db.CreateExpense(context.Background(), &models.Expense{Section: models.SectionCar, TypeID: 1, Amount: 50, DiscountAmount: 5, Date: at, Metadata: []byte("{}"), CreatedBy: userID}))
 	from, to := day(2026, 1, 1), day(2026, 12, 31)
 
-	house, err := db.GetHouseMonthlyTotals(context.Background(), userID, from, to)
+	house, err := db.GetExpenseMonthlyTotals(context.Background(), models.SectionHouse, userID, from, to)
 	require.NoError(t, err)
 	assert.Equal(t, 110.0, house["2026-09"])
-	houseTypes, err := db.GetHouseTypeTotals(context.Background(), userID, from, to)
+	houseTypes, err := db.GetExpenseTypeTotals(context.Background(), models.SectionHouse, userID, from, to)
 	require.NoError(t, err)
 	assert.Equal(t, 110.0, sumMap(houseTypes))
-	car, err := db.GetCarMonthlyTotals(context.Background(), userID, from, to)
+	car, err := db.GetExpenseMonthlyTotals(context.Background(), models.SectionCar, userID, from, to)
 	require.NoError(t, err)
 	assert.Equal(t, 45.0, car["2026-09"])
-	carTypes, err := db.GetCarTypeTotals(context.Background(), userID, from, to)
+	carTypes, err := db.GetExpenseTypeTotals(context.Background(), models.SectionCar, userID, from, to)
 	require.NoError(t, err)
 	assert.Equal(t, 45.0, sumMap(carTypes))
 

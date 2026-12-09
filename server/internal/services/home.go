@@ -27,11 +27,9 @@ type BillTypeTotaler interface {
 // implements it.
 type HomeStore interface {
 	BillTypeTotaler
-	GetHouseMonthlyTotals(ctx context.Context, userID uuid.UUID, from, to time.Time) (map[string]float64, error)
-	GetCarMonthlyTotals(ctx context.Context, userID uuid.UUID, from, to time.Time) (map[string]float64, error)
+	GetExpenseMonthlyTotals(ctx context.Context, s models.Section, userID uuid.UUID, from, to time.Time) (map[string]float64, error)
+	GetExpenseTypeTotals(ctx context.Context, s models.Section, userID uuid.UUID, from, to time.Time) (map[string]float64, error)
 	GetGroceriesMonthlyTotals(ctx context.Context, userID uuid.UUID, from, to time.Time) (map[string]float64, error)
-	GetHouseTypeTotals(ctx context.Context, userID uuid.UUID, from, to time.Time) (map[string]float64, error)
-	GetCarTypeTotals(ctx context.Context, userID uuid.UUID, from, to time.Time) (map[string]float64, error)
 	GetGroceriesStoreTotals(ctx context.Context, userID uuid.UUID, from, to time.Time) (map[string]float64, error)
 	ListRecurringPayments(ctx context.Context, userID uuid.UUID) ([]models.RecurringPayment, error)
 }
@@ -177,6 +175,19 @@ func (s *HomeService) category(ctx context.Context, q sectionQueries, userID uui
 	return buildHomeCategory(q.name, sumTotals(this), sumTotals(last), monthly, top, now), nil
 }
 
+// expenseQueries are the home card's queries for the house or car section.
+func (s *HomeService) expenseQueries(sec models.Section) sectionQueries {
+	return sectionQueries{
+		string(sec),
+		func(ctx context.Context, userID uuid.UUID, from, to time.Time) (map[string]float64, error) {
+			return s.store.GetExpenseMonthlyTotals(ctx, sec, userID, from, to)
+		},
+		func(ctx context.Context, userID uuid.UUID, from, to time.Time) (map[string]float64, error) {
+			return s.store.GetExpenseTypeTotals(ctx, sec, userID, from, to)
+		},
+	}
+}
+
 // Build loads every card for the user. name is who to greet.
 func (s *HomeService) Build(ctx context.Context, userID uuid.UUID, name, lang string, now time.Time) (*models.HomeView, error) {
 	r := yearToDate(now)
@@ -186,8 +197,8 @@ func (s *HomeService) Build(ctx context.Context, userID uuid.UUID, name, lang st
 		dst *models.HomeCategory
 		q   sectionQueries
 	}{
-		{&v.House, sectionQueries{"house", s.store.GetHouseMonthlyTotals, s.store.GetHouseTypeTotals}},
-		{&v.Car, sectionQueries{"car", s.store.GetCarMonthlyTotals, s.store.GetCarTypeTotals}},
+		{&v.House, s.expenseQueries(models.SectionHouse)},
+		{&v.Car, s.expenseQueries(models.SectionCar)},
 		{&v.Groceries, sectionQueries{"groceries", s.store.GetGroceriesMonthlyTotals, s.store.GetGroceriesStoreTotals}},
 	} {
 		if *c.dst, err = s.category(ctx, c.q, userID, r, now); err != nil {

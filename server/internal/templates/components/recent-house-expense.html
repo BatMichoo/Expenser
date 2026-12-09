@@ -1,12 +1,12 @@
 {{ define "house-exp-row" }}{{ $details := metadataDetails .Exp.UnmarshalMetadata .Lang }}
 <tr id="exp-{{ .Exp.ID }}" class="exp-row" hx-get="/house/expenses/edit/{{ .Exp.ID }}" hx-target="#sheet"
   hx-trigger="click[!event.target.closest('button')]">
-  <td class="c-date">{{ .Exp.ExpenseDate.Format "02.01" }}</td>
-  <td class="c-type">{{ T .Lang (print "type." .Exp.UtilityType) }}</td>
+  <td class="c-date">{{ .Exp.Date.Format "02.01" }}</td>
+  <td class="c-type">{{ T .Lang (print "type." .Exp.Type) }}</td>
   <td class="c-details{{ if and (not $details) (not .Exp.Notes) }} is-empty{{ end }}">{{ $details }}{{ if and $details .Exp.Notes }} · {{ end }}{{ .Exp.Notes }}</td>
   <td class="c-discount num{{ if le .Exp.DiscountAmount 0.0 }} is-empty{{ end }}">{{ if gt .Exp.DiscountAmount 0.0 }}{{ printf "%.2f" .Exp.DiscountAmount }}{{ else }}—{{ end }}</td>
   <td class="c-amount num">{{ money .Exp.Amount }}</td>
-  <td class="c-meta">{{ .Exp.ExpenseDate.Format "02.01" }}{{ if $details }} · {{ $details }}{{ end }}{{ if .Exp.Notes }} · {{ .Exp.Notes }}{{ end }}</td>
+  <td class="c-meta">{{ .Exp.Date.Format "02.01" }}{{ if $details }} · {{ $details }}{{ end }}{{ if .Exp.Notes }} · {{ .Exp.Notes }}{{ end }}</td>
   <td class="c-actions">{{ template "row-actions" (dict "Lang" .Lang "EditURL" (print "/house/expenses/edit/" .Exp.ID) "DeleteURL" (print "/house/expenses/delete/" .Exp.ID)) }}</td>
 </tr>
 {{ end }}

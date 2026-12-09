@@ -15,21 +15,16 @@ import (
 // MonthStore is the data access the month views need. *database.DB
 // implements it.
 type MonthStore interface {
-	GetHouseExpensesForMonth(ctx context.Context, month time.Month, year int, userID uuid.UUID) ([]models.HouseExpense, error)
-	GetHouseMonthlyTotals(ctx context.Context, userID uuid.UUID, from, to time.Time) (map[string]float64, error)
-	GetHouseUtilityTypes(ctx context.Context) ([]models.HomeUtilityType, error)
-	GetCarExpensesForMonth(ctx context.Context, month time.Month, year int, userID uuid.UUID) ([]models.CarExpense, error)
-	GetCarMonthlyTotals(ctx context.Context, userID uuid.UUID, from, to time.Time) (map[string]float64, error)
-	GetCarExpenseTypes(ctx context.Context) ([]models.CarExpenseType, error)
+	GetExpensesForMonth(ctx context.Context, s models.Section, month time.Month, year int, userID uuid.UUID) ([]models.Expense, error)
+	GetExpenseMonthlyTotals(ctx context.Context, s models.Section, userID uuid.UUID, from, to time.Time) (map[string]float64, error)
+	GetExpenseTypeTotals(ctx context.Context, s models.Section, userID uuid.UUID, from, to time.Time) (map[string]float64, error)
+	GetExpenseSpendHistory(ctx context.Context, s models.Section, userID uuid.UUID, from, to time.Time) ([]models.SpendEntry, error)
+	GetSectionTypes(ctx context.Context, s models.Section) ([]models.TypeOption, error)
 	GetGroceriesExpensesForMonth(ctx context.Context, month time.Month, year int, userID uuid.UUID) ([]models.GroceriesExpense, error)
 	GetGroceriesMonthlyTotals(ctx context.Context, userID uuid.UUID, from, to time.Time) (map[string]float64, error)
 	GetAllCategories(ctx context.Context) ([]models.Category, error)
 	GetUpcomingRecurringPayments(ctx context.Context, userID uuid.UUID, until time.Time) ([]models.RecurringPayment, error)
-	GetHouseTypeTotals(ctx context.Context, userID uuid.UUID, from, to time.Time) (map[string]float64, error)
-	GetCarTypeTotals(ctx context.Context, userID uuid.UUID, from, to time.Time) (map[string]float64, error)
 	GetGroceriesCategoryTotals(ctx context.Context, userID uuid.UUID, from, to time.Time) (map[string]float64, error)
-	GetHouseSpendHistory(ctx context.Context, userID uuid.UUID, from, to time.Time) ([]models.SpendEntry, error)
-	GetCarSpendHistory(ctx context.Context, userID uuid.UUID, from, to time.Time) ([]models.SpendEntry, error)
 	GetGroceriesSpendHistory(ctx context.Context, userID uuid.UUID, from, to time.Time) ([]models.SpendEntry, error)
 }
 
@@ -175,75 +170,35 @@ func usualWindow(ym YearMonth) (time.Time, time.Time) {
 
 // House builds the house page for one month.
 func (s *MonthViewService) House(ctx context.Context, userID uuid.UUID, ym YearMonth, filter MonthFilter, lang string, now time.Time) (*models.MonthView, error) {
-	rows, err := s.store.GetHouseExpensesForMonth(ctx, ym.Month, ym.Year, userID)
-	if err != nil {
-		return nil, fmt.Errorf("house expenses for %s: %w", ym, err)
-	}
-	from, to := totalsWindow(ym)
-	totals, err := s.store.GetHouseMonthlyTotals(ctx, userID, from, to)
-	if err != nil {
-		return nil, fmt.Errorf("house totals: %w", err)
-	}
-	types, err := s.store.GetHouseUtilityTypes(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("house types: %w", err)
-	}
-
-	items := make([]SummaryItem, 0, len(rows))
-	shown := []models.HouseExpense{}
-	for _, e := range rows {
-		items = append(items, SummaryItem{Type: e.UtilityType, Amount: e.Amount - e.DiscountAmount})
-		if filter.TypeID != 0 && e.UtilityTypeID != filter.TypeID {
-			continue
-		}
-		if MatchesQuery(filter.Query, e.UtilityType, utilities.T(lang, "type."+e.UtilityType), e.Notes, utilities.MetadataDetails(e.UnmarshalMetadata(), lang)) {
-			shown = append(shown, e)
-		}
-	}
-
-	uFrom, uTo := usualWindow(ym)
-	typeTotals, err := s.store.GetHouseTypeTotals(ctx, userID, uFrom, uTo)
-	if err != nil {
-		return nil, fmt.Errorf("house type totals: %w", err)
-	}
-
-	v := s.base("house", ym, filter, items, totals, typeTotals, lang, now)
-	if err := addEstimate(ctx, v, s.store.GetHouseSpendHistory, userID, ym, now); err != nil {
-		return nil, err
-	}
-	if v.UpcomingBills, err = s.upcomingBills(ctx, userID, models.SectionHouse, v.IsCurrent, now); err != nil {
-		return nil, err
-	}
-	v.House = shown
-	v.TypePrefix = "type."
-	for _, t := range types {
-		v.Types = append(v.Types, models.TypeOption{ID: t.ID, Name: t.Name})
-	}
-	colorBreakdown(v)
-	return v, nil
+	return s.ForSection(ctx, models.SectionHouse, userID, ym, filter, lang, now)
 }
 
 // Car builds the car page for one month.
 func (s *MonthViewService) Car(ctx context.Context, userID uuid.UUID, ym YearMonth, filter MonthFilter, lang string, now time.Time) (*models.MonthView, error) {
-	rows, err := s.store.GetCarExpensesForMonth(ctx, ym.Month, ym.Year, userID)
+	return s.ForSection(ctx, models.SectionCar, userID, ym, filter, lang, now)
+}
+
+// ForSection builds the page of the house or car section for one month.
+func (s *MonthViewService) ForSection(ctx context.Context, sec models.Section, userID uuid.UUID, ym YearMonth, filter MonthFilter, lang string, now time.Time) (*models.MonthView, error) {
+	rows, err := s.store.GetExpensesForMonth(ctx, sec, ym.Month, ym.Year, userID)
 	if err != nil {
-		return nil, fmt.Errorf("car expenses for %s: %w", ym, err)
+		return nil, fmt.Errorf("%s expenses for %s: %w", sec, ym, err)
 	}
 	from, to := totalsWindow(ym)
-	totals, err := s.store.GetCarMonthlyTotals(ctx, userID, from, to)
+	totals, err := s.store.GetExpenseMonthlyTotals(ctx, sec, userID, from, to)
 	if err != nil {
-		return nil, fmt.Errorf("car totals: %w", err)
+		return nil, fmt.Errorf("%s totals: %w", sec, err)
 	}
-	types, err := s.store.GetCarExpenseTypes(ctx)
+	types, err := s.store.GetSectionTypes(ctx, sec)
 	if err != nil {
-		return nil, fmt.Errorf("car types: %w", err)
+		return nil, fmt.Errorf("%s types: %w", sec, err)
 	}
 
 	items := make([]SummaryItem, 0, len(rows))
-	shown := []models.CarExpense{}
+	shown := []models.Expense{}
 	for _, e := range rows {
 		items = append(items, SummaryItem{Type: e.Type, Amount: e.Amount - e.DiscountAmount})
-		if filter.TypeID != 0 && e.ExpenseTypeID != filter.TypeID {
+		if filter.TypeID != 0 && e.TypeID != filter.TypeID {
 			continue
 		}
 		if MatchesQuery(filter.Query, e.Type, utilities.T(lang, "type."+e.Type), e.Notes, utilities.MetadataDetails(e.UnmarshalMetadata(), lang)) {
@@ -252,23 +207,24 @@ func (s *MonthViewService) Car(ctx context.Context, userID uuid.UUID, ym YearMon
 	}
 
 	uFrom, uTo := usualWindow(ym)
-	typeTotals, err := s.store.GetCarTypeTotals(ctx, userID, uFrom, uTo)
+	typeTotals, err := s.store.GetExpenseTypeTotals(ctx, sec, userID, uFrom, uTo)
 	if err != nil {
-		return nil, fmt.Errorf("car type totals: %w", err)
+		return nil, fmt.Errorf("%s type totals: %w", sec, err)
 	}
 
-	v := s.base("car", ym, filter, items, totals, typeTotals, lang, now)
-	if err := addEstimate(ctx, v, s.store.GetCarSpendHistory, userID, ym, now); err != nil {
+	v := s.base(string(sec), ym, filter, items, totals, typeTotals, lang, now)
+	history := func(ctx context.Context, userID uuid.UUID, from, to time.Time) ([]models.SpendEntry, error) {
+		return s.store.GetExpenseSpendHistory(ctx, sec, userID, from, to)
+	}
+	if err := addEstimate(ctx, v, history, userID, ym, now); err != nil {
 		return nil, err
 	}
-	if v.UpcomingBills, err = s.upcomingBills(ctx, userID, models.SectionCar, v.IsCurrent, now); err != nil {
+	if v.UpcomingBills, err = s.upcomingBills(ctx, userID, sec, v.IsCurrent, now); err != nil {
 		return nil, err
 	}
-	v.Car = shown
+	v.Expenses = shown
 	v.TypePrefix = "type."
-	for _, t := range types {
-		v.Types = append(v.Types, models.TypeOption{ID: t.ID, Name: t.Name})
-	}
+	v.Types = types
 	colorBreakdown(v)
 	return v, nil
 }

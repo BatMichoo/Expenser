@@ -144,7 +144,7 @@
     </tr>
   </thead>
   <tbody id="recent-expenses">
-    {{ range .House }}{{ template "house-exp-row" (dict "Exp" . "Lang" $.Lang) }}{{ else }}{{ template "empty-rows" . }}{{ end }}
+    {{ range .Expenses }}{{ template "house-exp-row" (dict "Exp" . "Lang" $.Lang) }}{{ else }}{{ template "empty-rows" . }}{{ end }}
   </tbody>
 </table>
 {{ end }}
@@ -162,7 +162,7 @@
     </tr>
   </thead>
   <tbody id="recent-expenses">
-    {{ range .Car }}{{ template "car-exp-row" (dict "Exp" . "Lang" $.Lang) }}{{ else }}{{ template "empty-rows" . }}{{ end }}
+    {{ range .Expenses }}{{ template "car-exp-row" (dict "Exp" . "Lang" $.Lang) }}{{ else }}{{ template "empty-rows" . }}{{ end }}
   </tbody>
 </table>
 {{ end }}

@@ -62,18 +62,18 @@ func TestMonthlyTotals(t *testing.T) {
 		amount float64
 		at     time.Time
 	}{{10, day(2026, 9, 5)}, {15, day(2026, 9, 25)}, {40, day(2026, 11, 1)}, {99, day(2026, 6, 1)}} {
-		require.NoError(t, db.CreateHouseExpense(context.Background(), &models.HouseExpense{UtilityTypeID: 2, Amount: e.amount, ExpenseDate: e.at, Metadata: []byte("{}"), CreatedBy: userID}))
-		require.NoError(t, db.CreateCarExpense(context.Background(), &models.CarExpense{ExpenseTypeID: 1, Amount: e.amount, Date: e.at, Metadata: []byte("{}"), CreatedBy: userID}))
+		require.NoError(t, db.CreateExpense(context.Background(), &models.Expense{Section: models.SectionHouse, TypeID: 2, Amount: e.amount, Date: e.at, Metadata: []byte("{}"), CreatedBy: userID}))
+		require.NoError(t, db.CreateExpense(context.Background(), &models.Expense{Section: models.SectionCar, TypeID: 1, Amount: e.amount, Date: e.at, Metadata: []byte("{}"), CreatedBy: userID}))
 	}
 	addGrocery(t, db, userID, "Milk", 10, 2, day(2026, 9, 5))
 
 	from, to := day(2026, 7, 1), time.Date(2026, 12, 1, 0, 0, 0, 0, time.Local)
 
-	house, err := db.GetHouseMonthlyTotals(context.Background(), userID, from, to)
+	house, err := db.GetExpenseMonthlyTotals(context.Background(), models.SectionHouse, userID, from, to)
 	require.NoError(t, err)
 	assert.Equal(t, map[string]float64{"2026-09": 25, "2026-11": 40}, house, "June is outside the range")
 
-	car, err := db.GetCarMonthlyTotals(context.Background(), userID, from, to)
+	car, err := db.GetExpenseMonthlyTotals(context.Background(), models.SectionCar, userID, from, to)
 	require.NoError(t, err)
 	assert.Equal(t, map[string]float64{"2026-09": 25, "2026-11": 40}, car)
 
@@ -89,18 +89,18 @@ func TestTypeTotals(t *testing.T) {
 		amount float64
 		at     time.Time
 	}{{2, 10, day(2026, 9, 5)}, {2, 15, day(2026, 10, 5)}, {3, 40, day(2026, 10, 9)}, {3, 99, day(2026, 11, 1)}} {
-		require.NoError(t, db.CreateHouseExpense(context.Background(), &models.HouseExpense{UtilityTypeID: e.typeID, Amount: e.amount, ExpenseDate: e.at, Metadata: []byte("{}"), CreatedBy: userID}))
-		require.NoError(t, db.CreateCarExpense(context.Background(), &models.CarExpense{ExpenseTypeID: e.typeID, Amount: e.amount, Date: e.at, Metadata: []byte("{}"), CreatedBy: userID}))
+		require.NoError(t, db.CreateExpense(context.Background(), &models.Expense{Section: models.SectionHouse, TypeID: e.typeID, Amount: e.amount, Date: e.at, Metadata: []byte("{}"), CreatedBy: userID}))
+		require.NoError(t, db.CreateExpense(context.Background(), &models.Expense{Section: models.SectionCar, TypeID: e.typeID, Amount: e.amount, Date: e.at, Metadata: []byte("{}"), CreatedBy: userID}))
 	}
 	addGrocery(t, db, userID, "Milk", 10, 2, day(2026, 10, 5))
 
 	from, to := day(2026, 5, 1), time.Date(2026, 11, 1, 0, 0, 0, 0, time.Local)
 
-	house, err := db.GetHouseTypeTotals(context.Background(), userID, from, to)
+	house, err := db.GetExpenseTypeTotals(context.Background(), models.SectionHouse, userID, from, to)
 	require.NoError(t, err)
 	assert.Equal(t, map[string]float64{"Water": 25, "Gas": 40}, house, "November is outside the range")
 
-	car, err := db.GetCarTypeTotals(context.Background(), userID, from, to)
+	car, err := db.GetExpenseTypeTotals(context.Background(), models.SectionCar, userID, from, to)
 	require.NoError(t, err)
 	assert.Len(t, car, 2)
 
@@ -119,14 +119,14 @@ func TestSpendHistory(t *testing.T) {
 		amount float64
 		at     time.Time
 	}{{2, 10, day(2026, 9, 5)}, {2, 15, day(2026, 9, 5)}, {3, 40, day(2026, 10, 9)}, {3, 99, day(2026, 12, 1)}} {
-		require.NoError(t, db.CreateHouseExpense(context.Background(), &models.HouseExpense{UtilityTypeID: e.typeID, Amount: e.amount, DiscountAmount: 1, ExpenseDate: e.at, Metadata: []byte("{}"), CreatedBy: userID}))
-		require.NoError(t, db.CreateCarExpense(context.Background(), &models.CarExpense{ExpenseTypeID: e.typeID, Amount: e.amount, Date: e.at, Metadata: []byte("{}"), CreatedBy: userID}))
+		require.NoError(t, db.CreateExpense(context.Background(), &models.Expense{Section: models.SectionHouse, TypeID: e.typeID, Amount: e.amount, DiscountAmount: 1, Date: e.at, Metadata: []byte("{}"), CreatedBy: userID}))
+		require.NoError(t, db.CreateExpense(context.Background(), &models.Expense{Section: models.SectionCar, TypeID: e.typeID, Amount: e.amount, Date: e.at, Metadata: []byte("{}"), CreatedBy: userID}))
 	}
 	addGrocery(t, db, userID, "Milk", 10, 2, day(2026, 10, 5))
 
 	from, to := day(2026, 5, 1), time.Date(2026, 11, 1, 0, 0, 0, 0, time.Local)
 
-	house, err := db.GetHouseSpendHistory(context.Background(), userID, from, to)
+	house, err := db.GetExpenseSpendHistory(context.Background(), models.SectionHouse, userID, from, to)
 	require.NoError(t, err)
 	require.Len(t, house, 2, "one row per type and day; December is outside the range")
 	byType := map[string]models.SpendEntry{}
@@ -138,7 +138,7 @@ func TestSpendHistory(t *testing.T) {
 	assert.Equal(t, time.September, byType["Water"].Date.Month())
 	assert.InDelta(t, 39, byType["Gas"].Amount, 0.001)
 
-	car, err := db.GetCarSpendHistory(context.Background(), userID, from, to)
+	car, err := db.GetExpenseSpendHistory(context.Background(), models.SectionCar, userID, from, to)
 	require.NoError(t, err)
 	assert.Len(t, car, 2)
 
@@ -203,15 +203,15 @@ func TestCreateGroceriesExpensesIsAtomic(t *testing.T) {
 func TestExpenseAmountsAsStored(t *testing.T) {
 	db, userID := setupMonthTestDB(t)
 	ctx := context.Background()
-	h := &models.HouseExpense{UtilityTypeID: models.UtilityWater, Amount: 12.345, DiscountAmount: 0.004, ExpenseDate: models.Date(2026, 11, 2), CreatedBy: userID}
-	require.NoError(t, db.CreateHouseExpense(ctx, h))
+	h := &models.Expense{Section: models.SectionHouse, TypeID: models.UtilityWater, Amount: 12.345, DiscountAmount: 0.004, Date: models.Date(2026, 11, 2), CreatedBy: userID}
+	require.NoError(t, db.CreateExpense(ctx, h))
 	assert.Equal(t, 12.35, h.Amount)
 	assert.Equal(t, 0.0, h.DiscountAmount)
 
-	c := &models.CarExpense{ExpenseTypeID: models.CarFuel, Amount: 40.999, Date: models.Date(2026, 11, 2), CreatedBy: userID}
-	require.NoError(t, db.CreateCarExpense(ctx, c))
+	c := &models.Expense{Section: models.SectionCar, TypeID: models.CarFuel, Amount: 40.999, Date: models.Date(2026, 11, 2), CreatedBy: userID}
+	require.NoError(t, db.CreateExpense(ctx, c))
 	assert.Equal(t, 41.0, c.Amount)
 	c.Amount = 7.777
-	require.NoError(t, db.EditCarExpense(ctx, c, userID))
+	require.NoError(t, db.EditExpense(ctx, c, userID))
 	assert.Equal(t, 7.78, c.Amount)
 }

@@ -15,22 +15,13 @@ import (
 // SizesStore do, so handlers depend on behaviour rather than on the
 // database package, and tests can pass a fake.
 
-// HouseStore is what the house expense forms need.
-type HouseStore interface {
-	GetHouseUtilityTypes(ctx context.Context) ([]models.HomeUtilityType, error)
-	GetHouseExpenseByID(ctx context.Context, id int, userID uuid.UUID) (*models.HouseExpense, error)
-	CreateHouseExpense(ctx context.Context, input *models.HouseExpense) error
-	EditHouseExpense(ctx context.Context, e *models.HouseExpense, userID uuid.UUID) error
-	DeleteHouseExpense(ctx context.Context, id int, userID uuid.UUID) (bool, error)
-}
-
-// CarStore is what the car expense forms need.
-type CarStore interface {
-	GetCarExpenseTypes(ctx context.Context) ([]models.CarExpenseType, error)
-	GetCarExpenseByID(ctx context.Context, id int, userID uuid.UUID) (*models.CarExpense, error)
-	CreateCarExpense(ctx context.Context, input *models.CarExpense) error
-	EditCarExpense(ctx context.Context, e *models.CarExpense, userID uuid.UUID) error
-	DeleteCarExpense(ctx context.Context, id int, userID uuid.UUID) (bool, error)
+// ExpenseStore is what the house and car expense forms need.
+type ExpenseStore interface {
+	SectionTypesStore
+	GetExpenseByID(ctx context.Context, s models.Section, id int, userID uuid.UUID) (*models.Expense, error)
+	CreateExpense(ctx context.Context, e *models.Expense) error
+	EditExpense(ctx context.Context, e *models.Expense, userID uuid.UUID) error
+	DeleteExpense(ctx context.Context, s models.Section, id int, userID uuid.UUID) (bool, error)
 }
 
 // GroceriesStore is what the groceries forms and receipts need.
@@ -60,8 +51,7 @@ type BillsStore interface {
 type Store interface {
 	Ping(ctx context.Context) error
 	middleware.OwnerStore
-	HouseStore
-	CarStore
+	ExpenseStore
 	GroceriesStore
 	BillsStore
 	SnoozeStore
@@ -91,8 +81,8 @@ type Deps struct {
 type handlerSet struct {
 	root      *RootHandler
 	snooze    *SnoozeHandler
-	house     *HouseHandler
-	car       *CarHandler
+	house     *ExpenseHandler
+	car       *ExpenseHandler
 	groceries *GroceriesHandler
 	sizes     *SizesHandler
 	bills     *BillsHandler
@@ -110,8 +100,8 @@ func newHandlers(d Deps) *handlerSet {
 	return &handlerSet{
 		root:      &RootHandler{homes: services.NewHomeService(d.Store), lanDomain: d.LanDomain},
 		snooze:    NewSnoozeHandler(d.Store, d.Snooze),
-		house:     &HouseHandler{store: d.Store, months: months},
-		car:       &CarHandler{store: d.Store, months: months},
+		house:     &ExpenseHandler{sec: houseSection, store: d.Store, months: months},
+		car:       &ExpenseHandler{sec: carSection, store: d.Store, months: months},
 		groceries: &GroceriesHandler{store: d.Store, months: months, receipts: services.NewReceiptJobs(d.ReceiptAI.AnalyzeReceipt)},
 		sizes:     NewSizesHandler(d.Store, d.ReceiptAI),
 		bills: &BillsHandler{store: d.Store, bills: services.NewRecurringPaymentService(d.Store),

@@ -25,10 +25,10 @@ func TestCreateHomeExpense(t *testing.T) {
 
 	type testCase struct {
 		name     string
-		input    *models.HouseExpense
+		input    *models.Expense
 		setup    func(t *testing.T) uuid.UUID
 		wantErr  bool
-		validate func(t *testing.T, got *models.HouseExpense)
+		validate func(t *testing.T, got *models.Expense)
 	}
 
 	expenseDate := time.Now()
@@ -39,20 +39,20 @@ func TestCreateHomeExpense(t *testing.T) {
 				testDB.AddTestUser(context.Background(), TestUserRegisterModel)
 				return TestUserRegisterModel.ID
 			},
-			input: &models.HouseExpense{
+			input: &models.Expense{Section: models.SectionHouse,
 				Amount:         250.00,
 				DiscountAmount: 25.00,
-				ExpenseDate:    expenseDate,
-				UtilityTypeID:  3,
+				Date:           expenseDate,
+				TypeID:         3,
 				Notes:          "Test 1234",
 				Metadata:       []byte("{}"),
 			},
 			wantErr: false,
-			validate: func(t *testing.T, got *models.HouseExpense) {
+			validate: func(t *testing.T, got *models.Expense) {
 				assert.Equal(t, 250.00, got.Amount)
 				assert.Equal(t, 25.00, got.DiscountAmount)
-				assert.Equal(t, expenseDate.Local().Round(time.Second), got.ExpenseDate.Local().Round(time.Second))
-				assert.Equal(t, "Gas", got.UtilityType)
+				assert.Equal(t, expenseDate.Local().Round(time.Second), got.Date.Local().Round(time.Second))
+				assert.Equal(t, "Gas", got.Type)
 				assert.Equal(t, "Test 1234", got.Notes)
 			},
 		},
@@ -62,15 +62,15 @@ func TestCreateHomeExpense(t *testing.T) {
 				testDB.AddTestUser(context.Background(), TestUserRegisterModel)
 				return TestUserRegisterModel.ID
 			},
-			input: &models.HouseExpense{
-				Amount:        250.00,
-				ExpenseDate:   expenseDate,
-				UtilityTypeID: 0,
-				Notes:         "Test 1234",
-				Metadata:      []byte("{}"),
+			input: &models.Expense{Section: models.SectionHouse,
+				Amount:   250.00,
+				Date:     expenseDate,
+				TypeID:   0,
+				Notes:    "Test 1234",
+				Metadata: []byte("{}"),
 			},
 			wantErr: true,
-			validate: func(t *testing.T, got *models.HouseExpense) {
+			validate: func(t *testing.T, got *models.Expense) {
 			},
 		},
 	}
@@ -82,14 +82,14 @@ func TestCreateHomeExpense(t *testing.T) {
 			userId := tt.setup(t)
 			tt.input.CreatedBy = userId
 
-			err := testDB.CreateHouseExpense(context.Background(), tt.input)
+			err := testDB.CreateExpense(context.Background(), tt.input)
 			if tt.wantErr {
 				assert.Error(t, err)
 				return
 			}
 			assert.NoError(t, err)
 
-			got, err := testDB.GetHouseExpenseByID(context.Background(), tt.input.ID, TestUserRegisterModel.ID)
+			got, err := testDB.GetExpenseByID(context.Background(), models.SectionHouse, tt.input.ID, TestUserRegisterModel.ID)
 			assert.NoError(t, err)
 			assert.NotNil(t, got)
 			tt.validate(t, got)
@@ -109,10 +109,10 @@ func TestEditHomeExpense(t *testing.T) {
 
 	type testCase struct {
 		name     string
-		input    *models.HouseExpense
+		input    *models.Expense
 		setup    func(t *testing.T) int
 		wantErr  bool
-		validate func(t *testing.T, got *models.HouseExpense)
+		validate func(t *testing.T, got *models.Expense)
 	}
 
 	expenseDate := time.Now()
@@ -121,36 +121,36 @@ func TestEditHomeExpense(t *testing.T) {
 			name: "Valid",
 			setup: func(t *testing.T) int {
 				testDB.AddTestUser(context.Background(), TestUserRegisterModel)
-				initial := &models.HouseExpense{
-					Amount:        150.00,
-					ExpenseDate:   expenseDate.Add(time.Hour * 24),
-					UtilityTypeID: 1,
-					Notes:         "Test 1234567",
-					CreatedBy:     TestUserRegisterModel.ID,
-					Metadata:      []byte("{}"),
+				initial := &models.Expense{Section: models.SectionHouse,
+					Amount:    150.00,
+					Date:      expenseDate.Add(time.Hour * 24),
+					TypeID:    1,
+					Notes:     "Test 1234567",
+					CreatedBy: TestUserRegisterModel.ID,
+					Metadata:  []byte("{}"),
 				}
 
-				err := testDB.CreateHouseExpense(context.Background(), initial)
+				err := testDB.CreateExpense(context.Background(), initial)
 				if err != nil {
 					t.Skipf("Error setting up existing expense test: %v", err)
 				}
 
 				return initial.ID
 			},
-			input: &models.HouseExpense{
+			input: &models.Expense{Section: models.SectionHouse,
 				Amount:         250.00,
 				DiscountAmount: 50.00,
-				ExpenseDate:    expenseDate,
-				UtilityTypeID:  3,
+				Date:           expenseDate,
+				TypeID:         3,
 				Notes:          "Test 1234",
 				Metadata:       []byte("{}"),
 			},
 			wantErr: false,
-			validate: func(t *testing.T, got *models.HouseExpense) {
+			validate: func(t *testing.T, got *models.Expense) {
 				assert.Equal(t, 250.00, got.Amount)
 				assert.Equal(t, 50.00, got.DiscountAmount)
-				assert.Equal(t, expenseDate.Local().Round(time.Second), got.ExpenseDate.Local().Round(time.Second))
-				assert.Equal(t, "Gas", got.UtilityType)
+				assert.Equal(t, expenseDate.Local().Round(time.Second), got.Date.Local().Round(time.Second))
+				assert.Equal(t, "Gas", got.Type)
 				assert.Equal(t, "Test 1234", got.Notes)
 			},
 		},
@@ -162,14 +162,14 @@ func TestEditHomeExpense(t *testing.T) {
 
 			tt.input.ID = tt.setup(t)
 
-			err := testDB.EditHouseExpense(context.Background(), tt.input, TestUserRegisterModel.ID)
+			err := testDB.EditExpense(context.Background(), tt.input, TestUserRegisterModel.ID)
 			if tt.wantErr {
 				assert.Error(t, err)
 				return
 			}
 			assert.NoError(t, err)
 
-			got, err := testDB.GetHouseExpenseByID(context.Background(), tt.input.ID, TestUserRegisterModel.ID)
+			got, err := testDB.GetExpenseByID(context.Background(), models.SectionHouse, tt.input.ID, TestUserRegisterModel.ID)
 			assert.NoError(t, err)
 			assert.NotNil(t, got)
 			tt.validate(t, got)
@@ -193,7 +193,7 @@ func TestGetHomeExpense(t *testing.T) {
 		setup    func(t *testing.T) int
 		wantErr  bool
 		wantNil  bool
-		validate func(t *testing.T, got *models.HouseExpense)
+		validate func(t *testing.T, got *models.Expense)
 	}
 
 	expenseDate := time.Now()
@@ -202,17 +202,17 @@ func TestGetHomeExpense(t *testing.T) {
 			name: "Existing Expense",
 			setup: func(t *testing.T) int {
 				testDB.AddTestUser(context.Background(), TestUserRegisterModel)
-				expense := &models.HouseExpense{
+				expense := &models.Expense{Section: models.SectionHouse,
 					Amount:         250.00,
 					DiscountAmount: 10.00,
-					ExpenseDate:    expenseDate,
-					UtilityTypeID:  3,
+					Date:           expenseDate,
+					TypeID:         3,
 					Notes:          "Test 1234",
 					CreatedBy:      TestUserRegisterModel.ID,
 					Metadata:       []byte("{}"),
 				}
 
-				err := testDB.CreateHouseExpense(context.Background(), expense)
+				err := testDB.CreateExpense(context.Background(), expense)
 				if err != nil {
 					t.Skipf("Error setting up existing expense test: %v", err)
 				}
@@ -222,11 +222,11 @@ func TestGetHomeExpense(t *testing.T) {
 			input:   0,
 			wantErr: false,
 			wantNil: false,
-			validate: func(t *testing.T, got *models.HouseExpense) {
+			validate: func(t *testing.T, got *models.Expense) {
 				assert.Equal(t, 250.00, got.Amount)
 				assert.Equal(t, 10.00, got.DiscountAmount)
-				assert.Equal(t, expenseDate.Local().Round(time.Second), got.ExpenseDate.Local().Round(time.Second))
-				assert.Equal(t, "Gas", got.UtilityType)
+				assert.Equal(t, expenseDate.Local().Round(time.Second), got.Date.Local().Round(time.Second))
+				assert.Equal(t, "Gas", got.Type)
 				assert.Equal(t, "Test 1234", got.Notes)
 			},
 		},
@@ -234,28 +234,28 @@ func TestGetHomeExpense(t *testing.T) {
 			name: "Missing expense",
 			setup: func(t *testing.T) int {
 				testDB.AddTestUser(context.Background(), TestUserRegisterModel)
-				expense := &models.HouseExpense{
-					Amount:        250.00,
-					ExpenseDate:   expenseDate,
-					UtilityTypeID: 3,
-					Notes:         "Test 1234",
-					CreatedBy:     TestUserRegisterModel.ID,
-					Metadata:      []byte("{}"),
+				expense := &models.Expense{Section: models.SectionHouse,
+					Amount:    250.00,
+					Date:      expenseDate,
+					TypeID:    3,
+					Notes:     "Test 1234",
+					CreatedBy: TestUserRegisterModel.ID,
+					Metadata:  []byte("{}"),
 				}
 
-				err := testDB.CreateHouseExpense(context.Background(), expense)
+				err := testDB.CreateExpense(context.Background(), expense)
 				if err != nil {
 					t.Skipf("Error setting up missing expense test: %v", err)
 				}
 
 				return expense.ID + 1
 			},
-			input: &models.HouseExpense{
-				Amount:        250.00,
-				ExpenseDate:   expenseDate,
-				UtilityTypeID: 0,
-				Notes:         "Test 1234",
-				Metadata:      []byte("{}"),
+			input: &models.Expense{Section: models.SectionHouse,
+				Amount:   250.00,
+				Date:     expenseDate,
+				TypeID:   0,
+				Notes:    "Test 1234",
+				Metadata: []byte("{}"),
 			},
 			wantErr: false,
 			wantNil: true,
@@ -274,7 +274,7 @@ func TestGetHomeExpense(t *testing.T) {
 			}
 			assert.NoError(t, err)
 
-			got, err := testDB.GetHouseExpenseByID(context.Background(), ID, TestUserRegisterModel.ID)
+			got, err := testDB.GetExpenseByID(context.Background(), models.SectionHouse, ID, TestUserRegisterModel.ID)
 			assert.NoError(t, err)
 
 			if tt.wantNil {
@@ -300,75 +300,80 @@ func TestGetMultipleHomeExpenses(t *testing.T) {
 
 	type testCase struct {
 		name       string
-		funcToTest func(userId uuid.UUID) ([]models.HouseExpense, error)
-		expected   []models.HouseExpense
+		funcToTest func(userId uuid.UUID) ([]models.Expense, error)
+		expected   []models.Expense
 		setup      func(t *testing.T)
 		wantErr    bool
-		validate   func(t *testing.T, exp []models.HouseExpense, got []models.HouseExpense)
+		validate   func(t *testing.T, exp []models.Expense, got []models.Expense)
 	}
 
 	expenseDate := time.Now()
 	tests := []testCase{
 		{
 			name: "Expenses for month",
-			funcToTest: func(userId uuid.UUID) ([]models.HouseExpense, error) {
-				return testDB.GetHouseExpensesForMonth(context.Background(), expenseDate.Month(), expenseDate.Year(), userId)
+			funcToTest: func(userId uuid.UUID) ([]models.Expense, error) {
+				return testDB.GetExpensesForMonth(context.Background(), models.SectionHouse, expenseDate.Month(), expenseDate.Year(), userId)
 			},
 			setup: func(t *testing.T) {
 				testDB.AddTestUser(context.Background(), TestUserRegisterModel)
-				expenses := []models.HouseExpense{
+				expenses := []models.Expense{
 					{
-						Amount:        250.00,
-						ExpenseDate:   expenseDate.Add(time.Duration(31 * 24 * time.Hour)),
-						UtilityTypeID: 3,
-						Notes:         "Test 1234",
-						CreatedBy:     TestUserRegisterModel.ID,
-						Metadata:      []byte("{}"),
+						Section:   models.SectionHouse,
+						Amount:    250.00,
+						Date:      expenseDate.Add(time.Duration(31 * 24 * time.Hour)),
+						TypeID:    3,
+						Notes:     "Test 1234",
+						CreatedBy: TestUserRegisterModel.ID,
+						Metadata:  []byte("{}"),
 					},
 					{
-						Amount:        350.00,
-						ExpenseDate:   expenseDate,
-						UtilityTypeID: 2,
-						Notes:         "Test 12345",
-						CreatedBy:     TestUserRegisterModel.ID,
-						Metadata:      []byte("{}"),
+						Section:   models.SectionHouse,
+						Amount:    350.00,
+						Date:      expenseDate,
+						TypeID:    2,
+						Notes:     "Test 12345",
+						CreatedBy: TestUserRegisterModel.ID,
+						Metadata:  []byte("{}"),
 					},
 					{
-						Amount:        450.00,
-						ExpenseDate:   expenseDate,
-						UtilityTypeID: 5,
-						Notes:         "Test 123456",
-						CreatedBy:     TestUserRegisterModel.ID,
-						Metadata:      []byte("{}"),
+						Section:   models.SectionHouse,
+						Amount:    450.00,
+						Date:      expenseDate,
+						TypeID:    5,
+						Notes:     "Test 123456",
+						CreatedBy: TestUserRegisterModel.ID,
+						Metadata:  []byte("{}"),
 					},
 				}
 
 				for _, exp := range expenses {
-					err := testDB.CreateHouseExpense(context.Background(), &exp)
+					err := testDB.CreateExpense(context.Background(), &exp)
 					if err != nil {
 						t.Skipf("Error setting up existing expense test: %v", err)
 					}
 				}
 			},
 			// Same date: the one added last comes first.
-			expected: []models.HouseExpense{
+			expected: []models.Expense{
 				{
-					Amount:      450.00,
-					ExpenseDate: expenseDate.Add(time.Duration(30 * 24 * time.Hour)),
-					UtilityType: "TV",
-					Notes:       "Test 123456",
-					Metadata:    []byte("{}"),
+					Section:  models.SectionHouse,
+					Amount:   450.00,
+					Date:     expenseDate.Add(time.Duration(30 * 24 * time.Hour)),
+					Type:     "TV",
+					Notes:    "Test 123456",
+					Metadata: []byte("{}"),
 				},
 				{
-					Amount:      350.00,
-					ExpenseDate: expenseDate.Add(time.Duration(30 * 24 * time.Hour)),
-					UtilityType: "Water",
-					Notes:       "Test 12345",
-					Metadata:    []byte("{}"),
+					Section:  models.SectionHouse,
+					Amount:   350.00,
+					Date:     expenseDate.Add(time.Duration(30 * 24 * time.Hour)),
+					Type:     "Water",
+					Notes:    "Test 12345",
+					Metadata: []byte("{}"),
 				},
 			},
 			wantErr: false,
-			validate: func(t *testing.T, exp []models.HouseExpense, got []models.HouseExpense) {
+			validate: func(t *testing.T, exp []models.Expense, got []models.Expense) {
 				actual := got
 				for i, act := range actual {
 					assert.Equal(t, exp[i].Amount, act.Amount)
@@ -410,8 +415,8 @@ func TestDeleteHomeExpense(t *testing.T) {
 
 	type testCase struct {
 		name     string
-		input    *models.HouseExpense
-		setup    func(t *testing.T, he *models.HouseExpense)
+		input    *models.Expense
+		setup    func(t *testing.T, he *models.Expense)
 		wantErr  bool
 		validate func(t *testing.T, got bool)
 	}
@@ -420,17 +425,17 @@ func TestDeleteHomeExpense(t *testing.T) {
 	tests := []testCase{
 		{
 			name: "Has existing expense",
-			input: &models.HouseExpense{
-				Amount:        250.00,
-				ExpenseDate:   expenseDate,
-				UtilityTypeID: 3,
-				Notes:         "Test 1234",
-				Metadata:      []byte("{}"),
+			input: &models.Expense{Section: models.SectionHouse,
+				Amount:   250.00,
+				Date:     expenseDate,
+				TypeID:   3,
+				Notes:    "Test 1234",
+				Metadata: []byte("{}"),
 			},
-			setup: func(t *testing.T, he *models.HouseExpense) {
+			setup: func(t *testing.T, he *models.Expense) {
 				testDB.AddTestUser(context.Background(), TestUserRegisterModel)
 				he.CreatedBy = TestUserRegisterModel.ID
-				err := testDB.CreateHouseExpense(context.Background(), he)
+				err := testDB.CreateExpense(context.Background(), he)
 				if err != nil {
 					t.Skipf("Error setting up deleting existing expense test: %v", err)
 				}
@@ -442,17 +447,17 @@ func TestDeleteHomeExpense(t *testing.T) {
 		},
 		{
 			name: "No existing expense",
-			setup: func(t *testing.T, he *models.HouseExpense) {
+			setup: func(t *testing.T, he *models.Expense) {
 				testDB.AddTestUser(context.Background(), TestUserRegisterModel)
 				he.CreatedBy = TestUserRegisterModel.ID
 				he.ID = 15000
 			},
-			input: &models.HouseExpense{
-				Amount:        250.00,
-				ExpenseDate:   expenseDate,
-				UtilityTypeID: 0,
-				Notes:         "Test 1234",
-				Metadata:      []byte("{}"),
+			input: &models.Expense{Section: models.SectionHouse,
+				Amount:   250.00,
+				Date:     expenseDate,
+				TypeID:   0,
+				Notes:    "Test 1234",
+				Metadata: []byte("{}"),
 			},
 			wantErr: false,
 			validate: func(t *testing.T, got bool) {
@@ -466,7 +471,7 @@ func TestDeleteHomeExpense(t *testing.T) {
 			ResetTestDB(testDB)
 			tt.setup(t, tt.input)
 
-			got, err := testDB.DeleteHouseExpense(context.Background(), tt.input.ID, TestUserRegisterModel.ID)
+			got, err := testDB.DeleteExpense(context.Background(), models.SectionHouse, tt.input.ID, TestUserRegisterModel.ID)
 
 			if tt.wantErr {
 				assert.Error(t, err)

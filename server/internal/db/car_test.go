@@ -26,10 +26,10 @@ func TestCreateCarExpense(t *testing.T) {
 
 	type testCase struct {
 		name     string
-		input    *models.CarExpense
+		input    *models.Expense
 		setup    func(t *testing.T)
 		wantErr  bool
-		validate func(t *testing.T, got *models.CarExpense)
+		validate func(t *testing.T, got *models.Expense)
 	}
 
 	expenseDate := time.Now()
@@ -39,15 +39,15 @@ func TestCreateCarExpense(t *testing.T) {
 			setup: func(t *testing.T) {
 				testDB.AddTestUser(context.Background(), TestUserRegisterModel)
 			},
-			input: &models.CarExpense{
+			input: &models.Expense{Section: models.SectionCar,
 				Amount:         250.00,
 				DiscountAmount: 25.00,
 				Date:           expenseDate,
-				ExpenseTypeID:  1,
+				TypeID:         1,
 				Notes:          "Test 1234",
 				Metadata:       []byte("{}"),
 			},
-			validate: func(t *testing.T, got *models.CarExpense) {
+			validate: func(t *testing.T, got *models.Expense) {
 				assert.Equal(t, 250.00, got.Amount)
 				assert.Equal(t, 25.00, got.DiscountAmount)
 				assert.Equal(t, expenseDate.Local().Round(time.Second), got.Date.Local().Round(time.Second))
@@ -60,15 +60,15 @@ func TestCreateCarExpense(t *testing.T) {
 			setup: func(t *testing.T) {
 				testDB.AddTestUser(context.Background(), TestUserRegisterModel)
 			},
-			input: &models.CarExpense{
-				Amount:        250.00,
-				Date:          expenseDate,
-				ExpenseTypeID: 999,
-				Notes:         "Test 1234",
-				Metadata:      []byte("{}"),
+			input: &models.Expense{Section: models.SectionCar,
+				Amount:   250.00,
+				Date:     expenseDate,
+				TypeID:   999,
+				Notes:    "Test 1234",
+				Metadata: []byte("{}"),
 			},
 			wantErr: true,
-			validate: func(t *testing.T, got *models.CarExpense) {
+			validate: func(t *testing.T, got *models.Expense) {
 			},
 		},
 	}
@@ -79,14 +79,14 @@ func TestCreateCarExpense(t *testing.T) {
 			tt.setup(t)
 
 			tt.input.CreatedBy = TestUserRegisterModel.ID
-			err := testDB.CreateCarExpense(context.Background(), tt.input)
+			err := testDB.CreateExpense(context.Background(), tt.input)
 			if tt.wantErr {
 				assert.Error(t, err)
 				return
 			}
 			assert.NoError(t, err)
 
-			got, err := testDB.GetCarExpenseByID(context.Background(), tt.input.ID, TestUserRegisterModel.ID)
+			got, err := testDB.GetExpenseByID(context.Background(), models.SectionCar, tt.input.ID, TestUserRegisterModel.ID)
 			assert.NoError(t, err)
 			assert.NotNil(t, got)
 			tt.validate(t, got)
@@ -106,10 +106,10 @@ func TestEditCarExpense(t *testing.T) {
 
 	type testCase struct {
 		name     string
-		input    *models.CarExpense
+		input    *models.Expense
 		setup    func(t *testing.T) int
 		wantErr  bool
-		validate func(t *testing.T, got *models.CarExpense)
+		validate func(t *testing.T, got *models.Expense)
 	}
 
 	expenseDate := time.Now()
@@ -118,16 +118,16 @@ func TestEditCarExpense(t *testing.T) {
 			name: "Valid",
 			setup: func(t *testing.T) int {
 				testDB.AddTestUser(context.Background(), TestUserRegisterModel)
-				initial := &models.CarExpense{
-					Amount:        150.00,
-					Date:          expenseDate.Add(time.Hour * 24),
-					ExpenseTypeID: 1,
-					Notes:         "Test 1234567",
-					CreatedBy:     TestUserRegisterModel.ID,
-					Metadata:      []byte("{}"),
+				initial := &models.Expense{Section: models.SectionCar,
+					Amount:    150.00,
+					Date:      expenseDate.Add(time.Hour * 24),
+					TypeID:    1,
+					Notes:     "Test 1234567",
+					CreatedBy: TestUserRegisterModel.ID,
+					Metadata:  []byte("{}"),
 				}
 
-				err := testDB.CreateCarExpense(context.Background(), initial)
+				err := testDB.CreateExpense(context.Background(), initial)
 				if err != nil {
 					fmt.Printf("Error setting up existing expense test: %v", err)
 					t.FailNow()
@@ -135,15 +135,15 @@ func TestEditCarExpense(t *testing.T) {
 
 				return initial.ID
 			},
-			input: &models.CarExpense{
+			input: &models.Expense{Section: models.SectionCar,
 				Amount:         250.00,
 				DiscountAmount: 50.00,
 				Date:           expenseDate,
-				ExpenseTypeID:  3,
+				TypeID:         3,
 				Notes:          "Test 1234",
 				Metadata:       []byte("{}"),
 			},
-			validate: func(t *testing.T, got *models.CarExpense) {
+			validate: func(t *testing.T, got *models.Expense) {
 				assert.Equal(t, 250.00, got.Amount)
 				assert.Equal(t, 50.00, got.DiscountAmount)
 				assert.Equal(t, expenseDate.Local().Round(time.Second), got.Date.Local().Round(time.Second))
@@ -159,14 +159,14 @@ func TestEditCarExpense(t *testing.T) {
 
 			tt.input.ID = tt.setup(t)
 
-			err := testDB.EditCarExpense(context.Background(), tt.input, TestUserRegisterModel.ID)
+			err := testDB.EditExpense(context.Background(), tt.input, TestUserRegisterModel.ID)
 			if tt.wantErr {
 				assert.Error(t, err)
 				return
 			}
 			assert.NoError(t, err)
 
-			got, err := testDB.GetCarExpenseByID(context.Background(), tt.input.ID, TestUserRegisterModel.ID)
+			got, err := testDB.GetExpenseByID(context.Background(), models.SectionCar, tt.input.ID, TestUserRegisterModel.ID)
 			assert.NoError(t, err)
 			assert.NotNil(t, got)
 			tt.validate(t, got)
@@ -190,7 +190,7 @@ func TestGetCarExpense(t *testing.T) {
 		setup    func(t *testing.T) int
 		wantErr  bool
 		wantNil  bool
-		validate func(t *testing.T, got *models.CarExpense)
+		validate func(t *testing.T, got *models.Expense)
 	}
 
 	expenseDate := time.Now()
@@ -199,17 +199,17 @@ func TestGetCarExpense(t *testing.T) {
 			name: "Existing Expense",
 			setup: func(t *testing.T) int {
 				testDB.AddTestUser(context.Background(), TestUserRegisterModel)
-				expense := &models.CarExpense{
+				expense := &models.Expense{Section: models.SectionCar,
 					Amount:         250.00,
 					DiscountAmount: 10.00,
 					Date:           expenseDate,
-					ExpenseTypeID:  1,
+					TypeID:         1,
 					Notes:          "Test 1234",
 					CreatedBy:      TestUserRegisterModel.ID,
 					Metadata:       []byte("{}"),
 				}
 
-				err := testDB.CreateCarExpense(context.Background(), expense)
+				err := testDB.CreateExpense(context.Background(), expense)
 				if err != nil {
 					fmt.Printf("Error setting up existing expense test: %v", err)
 					t.FailNow()
@@ -220,7 +220,7 @@ func TestGetCarExpense(t *testing.T) {
 			input:   0,
 			wantErr: false,
 			wantNil: false,
-			validate: func(t *testing.T, got *models.CarExpense) {
+			validate: func(t *testing.T, got *models.Expense) {
 				assert.Equal(t, 250.00, got.Amount)
 				assert.Equal(t, 10.00, got.DiscountAmount)
 				assert.Equal(t, expenseDate.Local().Round(time.Second), got.Date.Local().Round(time.Second))
@@ -232,28 +232,28 @@ func TestGetCarExpense(t *testing.T) {
 			name: "Missing expense",
 			setup: func(t *testing.T) int {
 				testDB.AddTestUser(context.Background(), TestUserRegisterModel)
-				expense := &models.CarExpense{
-					Amount:        250.00,
-					Date:          expenseDate,
-					ExpenseTypeID: 1,
-					Notes:         "Test 1234",
-					CreatedBy:     TestUserRegisterModel.ID,
-					Metadata:      []byte("{}"),
+				expense := &models.Expense{Section: models.SectionCar,
+					Amount:    250.00,
+					Date:      expenseDate,
+					TypeID:    1,
+					Notes:     "Test 1234",
+					CreatedBy: TestUserRegisterModel.ID,
+					Metadata:  []byte("{}"),
 				}
 
-				err := testDB.CreateCarExpense(context.Background(), expense)
+				err := testDB.CreateExpense(context.Background(), expense)
 				if err != nil {
 					t.Skipf("Error setting up missing expense test: %v", err)
 				}
 
 				return expense.ID + 1
 			},
-			input: &models.CarExpense{
-				Amount:        250.00,
-				Date:          expenseDate,
-				ExpenseTypeID: 3,
-				Notes:         "Test 1234",
-				Metadata:      []byte("{}"),
+			input: &models.Expense{Section: models.SectionCar,
+				Amount:   250.00,
+				Date:     expenseDate,
+				TypeID:   3,
+				Notes:    "Test 1234",
+				Metadata: []byte("{}"),
 			},
 			wantNil: true,
 		},
@@ -271,7 +271,7 @@ func TestGetCarExpense(t *testing.T) {
 			}
 			assert.NoError(t, err)
 
-			got, err := testDB.GetCarExpenseByID(context.Background(), ID, TestUserRegisterModel.ID)
+			got, err := testDB.GetExpenseByID(context.Background(), models.SectionCar, ID, TestUserRegisterModel.ID)
 			assert.NoError(t, err)
 
 			if tt.wantNil {
@@ -297,59 +297,63 @@ func TestGetMultipleCarExpenses(t *testing.T) {
 
 	type testCase struct {
 		name       string
-		funcToTest func(userId uuid.UUID) ([]models.CarExpense, error)
-		expected   []models.CarExpense
+		funcToTest func(userId uuid.UUID) ([]models.Expense, error)
+		expected   []models.Expense
 		setup      func(t *testing.T)
 		wantErr    bool
-		validate   func(t *testing.T, exp []models.CarExpense, got []models.CarExpense)
+		validate   func(t *testing.T, exp []models.Expense, got []models.Expense)
 	}
 
 	expenseDate := time.Now()
 	tests := []testCase{
 		{
 			name: "Expenses for month",
-			funcToTest: func(userId uuid.UUID) ([]models.CarExpense, error) {
-				return testDB.GetCarExpensesForMonth(context.Background(), expenseDate.Month(), expenseDate.Year(), userId)
+			funcToTest: func(userId uuid.UUID) ([]models.Expense, error) {
+				return testDB.GetExpensesForMonth(context.Background(), models.SectionCar, expenseDate.Month(), expenseDate.Year(), userId)
 			},
 			setup: func(t *testing.T) {
 				testDB.AddTestUser(context.Background(), TestUserRegisterModel)
-				expenses := []models.CarExpense{
+				expenses := []models.Expense{
 					{
-						Amount:        250.00,
-						Date:          expenseDate.Add(time.Duration(31 * 24 * time.Hour)),
-						ExpenseTypeID: 1,
-						Notes:         "Test 1234",
-						CreatedBy:     TestUserRegisterModel.ID,
-						Metadata:      []byte("{}"),
+						Section:   models.SectionCar,
+						Amount:    250.00,
+						Date:      expenseDate.Add(time.Duration(31 * 24 * time.Hour)),
+						TypeID:    1,
+						Notes:     "Test 1234",
+						CreatedBy: TestUserRegisterModel.ID,
+						Metadata:  []byte("{}"),
 					},
 					{
-						Amount:        350.00,
-						Date:          expenseDate,
-						ExpenseTypeID: 3,
-						Notes:         "Test 12345",
-						CreatedBy:     TestUserRegisterModel.ID,
-						Metadata:      []byte("{}"),
+						Section:   models.SectionCar,
+						Amount:    350.00,
+						Date:      expenseDate,
+						TypeID:    3,
+						Notes:     "Test 12345",
+						CreatedBy: TestUserRegisterModel.ID,
+						Metadata:  []byte("{}"),
 					},
 					{
-						Amount:        450.00,
-						Date:          expenseDate,
-						ExpenseTypeID: 6,
-						Notes:         "Test 123456",
-						CreatedBy:     TestUserRegisterModel.ID,
-						Metadata:      []byte("{}"),
+						Section:   models.SectionCar,
+						Amount:    450.00,
+						Date:      expenseDate,
+						TypeID:    6,
+						Notes:     "Test 123456",
+						CreatedBy: TestUserRegisterModel.ID,
+						Metadata:  []byte("{}"),
 					},
 				}
 
 				for i := range expenses {
-					err := testDB.CreateCarExpense(context.Background(), &expenses[i])
+					err := testDB.CreateExpense(context.Background(), &expenses[i])
 					if err != nil {
 						t.Skipf("Error setting up existing expense test: %v", err)
 					}
 				}
 			},
 			// Same date: the one added last comes first.
-			expected: []models.CarExpense{
+			expected: []models.Expense{
 				{
+					Section:  models.SectionCar,
 					Amount:   450.00,
 					Date:     expenseDate.Add(time.Duration(30 * 24 * time.Hour)),
 					Type:     "Other",
@@ -357,6 +361,7 @@ func TestGetMultipleCarExpenses(t *testing.T) {
 					Metadata: []byte("{}"),
 				},
 				{
+					Section:  models.SectionCar,
 					Amount:   350.00,
 					Date:     expenseDate.Add(time.Duration(30 * 24 * time.Hour)),
 					Type:     "Insurance",
@@ -365,7 +370,7 @@ func TestGetMultipleCarExpenses(t *testing.T) {
 				},
 			},
 			wantErr: false,
-			validate: func(t *testing.T, exp []models.CarExpense, got []models.CarExpense) {
+			validate: func(t *testing.T, exp []models.Expense, got []models.Expense) {
 				actual := got
 				for i, act := range actual {
 					assert.Equal(t, exp[i].Amount, act.Amount)
@@ -407,8 +412,8 @@ func TestDeleteCarExpense(t *testing.T) {
 
 	type testCase struct {
 		name     string
-		input    *models.CarExpense
-		setup    func(t *testing.T, he *models.CarExpense)
+		input    *models.Expense
+		setup    func(t *testing.T, he *models.Expense)
 		wantErr  bool
 		validate func(t *testing.T, got bool)
 	}
@@ -417,17 +422,17 @@ func TestDeleteCarExpense(t *testing.T) {
 	tests := []testCase{
 		{
 			name: "Has existing expense",
-			input: &models.CarExpense{
-				Amount:        250.00,
-				Date:          expenseDate,
-				ExpenseTypeID: 3,
-				Notes:         "Test 1234",
-				Metadata:      []byte("{}"),
+			input: &models.Expense{Section: models.SectionCar,
+				Amount:   250.00,
+				Date:     expenseDate,
+				TypeID:   3,
+				Notes:    "Test 1234",
+				Metadata: []byte("{}"),
 			},
-			setup: func(t *testing.T, he *models.CarExpense) {
+			setup: func(t *testing.T, he *models.Expense) {
 				testDB.AddTestUser(context.Background(), TestUserRegisterModel)
 				he.CreatedBy = TestUserRegisterModel.ID
-				err := testDB.CreateCarExpense(context.Background(), he)
+				err := testDB.CreateExpense(context.Background(), he)
 				if err != nil {
 					t.Skipf("Error setting up deleting existing car expense test: %v", err)
 				}
@@ -439,17 +444,17 @@ func TestDeleteCarExpense(t *testing.T) {
 		},
 		{
 			name: "No existing expense",
-			setup: func(t *testing.T, he *models.CarExpense) {
+			setup: func(t *testing.T, he *models.Expense) {
 				testDB.AddTestUser(context.Background(), TestUserRegisterModel)
 				he.CreatedBy = TestUserRegisterModel.ID
 				he.ID = 15000
 			},
-			input: &models.CarExpense{
-				Amount:        250.00,
-				Date:          expenseDate,
-				ExpenseTypeID: 3,
-				Notes:         "Test 1234",
-				Metadata:      []byte("{}"),
+			input: &models.Expense{Section: models.SectionCar,
+				Amount:   250.00,
+				Date:     expenseDate,
+				TypeID:   3,
+				Notes:    "Test 1234",
+				Metadata: []byte("{}"),
 			},
 			validate: func(t *testing.T, got bool) {
 				assert.False(t, got)
@@ -462,7 +467,7 @@ func TestDeleteCarExpense(t *testing.T) {
 			ResetTestDB(testDB)
 			tt.setup(t, tt.input)
 
-			got, err := testDB.DeleteCarExpense(context.Background(), tt.input.ID, TestUserRegisterModel.ID)
+			got, err := testDB.DeleteExpense(context.Background(), models.SectionCar, tt.input.ID, TestUserRegisterModel.ID)
 
 			if tt.wantErr {
 				assert.Error(t, err)

@@ -29,42 +29,42 @@ func TestExpenseOwnership(t *testing.T) {
 	require.NoError(t, testDB.AddTestUser(context.Background(), other))
 
 	t.Run("Car", func(t *testing.T) {
-		exp := &models.CarExpense{ExpenseTypeID: 1, Amount: 10, Date: time.Now(), CreatedBy: owner.ID}
-		require.NoError(t, testDB.CreateCarExpense(context.Background(), exp))
+		exp := &models.Expense{Section: models.SectionCar, TypeID: 1, Amount: 10, Date: time.Now(), CreatedBy: owner.ID}
+		require.NoError(t, testDB.CreateExpense(context.Background(), exp))
 
-		got, err := testDB.GetCarExpenseByID(context.Background(), exp.ID, other.ID)
+		got, err := testDB.GetExpenseByID(context.Background(), models.SectionCar, exp.ID, other.ID)
 		assert.NoError(t, err)
 		assert.Nil(t, got)
 
 		exp.Amount = 99
-		assert.ErrorIs(t, testDB.EditCarExpense(context.Background(), exp, other.ID), sql.ErrNoRows)
+		assert.ErrorIs(t, testDB.EditExpense(context.Background(), exp, other.ID), sql.ErrNoRows)
 
-		deleted, err := testDB.DeleteCarExpense(context.Background(), exp.ID, other.ID)
+		deleted, err := testDB.DeleteExpense(context.Background(), models.SectionCar, exp.ID, other.ID)
 		assert.NoError(t, err)
 		assert.False(t, deleted)
 
-		got, err = testDB.GetCarExpenseByID(context.Background(), exp.ID, owner.ID)
+		got, err = testDB.GetExpenseByID(context.Background(), models.SectionCar, exp.ID, owner.ID)
 		require.NoError(t, err)
 		require.NotNil(t, got)
 		assert.Equal(t, 10.0, got.Amount)
 	})
 
 	t.Run("House", func(t *testing.T) {
-		exp := &models.HouseExpense{UtilityTypeID: 1, Amount: 10, ExpenseDate: time.Now(), CreatedBy: owner.ID}
-		require.NoError(t, testDB.CreateHouseExpense(context.Background(), exp))
+		exp := &models.Expense{Section: models.SectionHouse, TypeID: 1, Amount: 10, Date: time.Now(), CreatedBy: owner.ID}
+		require.NoError(t, testDB.CreateExpense(context.Background(), exp))
 
-		got, err := testDB.GetHouseExpenseByID(context.Background(), exp.ID, other.ID)
+		got, err := testDB.GetExpenseByID(context.Background(), models.SectionHouse, exp.ID, other.ID)
 		assert.NoError(t, err)
 		assert.Nil(t, got)
 
 		exp.Amount = 99
-		assert.ErrorIs(t, testDB.EditHouseExpense(context.Background(), exp, other.ID), sql.ErrNoRows)
+		assert.ErrorIs(t, testDB.EditExpense(context.Background(), exp, other.ID), sql.ErrNoRows)
 
-		deleted, err := testDB.DeleteHouseExpense(context.Background(), exp.ID, other.ID)
+		deleted, err := testDB.DeleteExpense(context.Background(), models.SectionHouse, exp.ID, other.ID)
 		assert.NoError(t, err)
 		assert.False(t, deleted)
 
-		got, err = testDB.GetHouseExpenseByID(context.Background(), exp.ID, owner.ID)
+		got, err = testDB.GetExpenseByID(context.Background(), models.SectionHouse, exp.ID, owner.ID)
 		require.NoError(t, err)
 		require.NotNil(t, got)
 		assert.Equal(t, 10.0, got.Amount)
@@ -103,20 +103,20 @@ func TestExpenseWithoutMetadata(t *testing.T) {
 	user := &testUser{DisplayName: "nometa"}
 	require.NoError(t, testDB.AddTestUser(context.Background(), user))
 
-	car := &models.CarExpense{ExpenseTypeID: 4, Amount: 8, Date: time.Now(), CreatedBy: user.ID}
-	require.NoError(t, testDB.CreateCarExpense(context.Background(), car))
-	gotCar, err := testDB.GetCarExpenseByID(context.Background(), car.ID, user.ID)
+	car := &models.Expense{Section: models.SectionCar, TypeID: 4, Amount: 8, Date: time.Now(), CreatedBy: user.ID}
+	require.NoError(t, testDB.CreateExpense(context.Background(), car))
+	gotCar, err := testDB.GetExpenseByID(context.Background(), models.SectionCar, car.ID, user.ID)
 	require.NoError(t, err)
 	require.NotNil(t, gotCar)
 	assert.Empty(t, gotCar.Metadata)
 
-	cars, err := testDB.GetCarExpensesForMonth(context.Background(), car.Date.Month(), car.Date.Year(), user.ID)
+	cars, err := testDB.GetExpensesForMonth(context.Background(), models.SectionCar, car.Date.Month(), car.Date.Year(), user.ID)
 	require.NoError(t, err)
 	assert.Len(t, cars, 1)
 
-	house := &models.HouseExpense{UtilityTypeID: 6, Amount: 20, ExpenseDate: time.Now(), CreatedBy: user.ID}
-	require.NoError(t, testDB.CreateHouseExpense(context.Background(), house))
-	gotHouse, err := testDB.GetHouseExpenseByID(context.Background(), house.ID, user.ID)
+	house := &models.Expense{Section: models.SectionHouse, TypeID: 6, Amount: 20, Date: time.Now(), CreatedBy: user.ID}
+	require.NoError(t, testDB.CreateExpense(context.Background(), house))
+	gotHouse, err := testDB.GetExpenseByID(context.Background(), models.SectionHouse, house.ID, user.ID)
 	require.NoError(t, err)
 	require.NotNil(t, gotHouse)
 	assert.Empty(t, gotHouse.Metadata)

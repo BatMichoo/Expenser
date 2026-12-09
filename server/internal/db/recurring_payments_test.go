@@ -338,12 +338,12 @@ func TestMarkRecurringPaymentPaidHouse(t *testing.T) {
 	assert.Equal(t, rpDate(2026, 1, 31), res.PaidDue)
 	assert.Equal(t, rpDate(2026, 2, 28), res.Payment.DueDate)
 
-	expense, err := testDB.GetHouseExpenseByID(context.Background(), res.ExpenseID, userID)
+	expense, err := testDB.GetExpenseByID(context.Background(), models.SectionHouse, res.ExpenseID, userID)
 	require.NoError(t, err)
 	assert.Equal(t, 32.5, expense.Amount)
-	assert.Equal(t, "Internet", expense.UtilityType)
+	assert.Equal(t, "Internet", expense.Type)
 	assert.Equal(t, "Fiber", expense.Notes)
-	assert.Equal(t, paidOn.Round(time.Second), expense.ExpenseDate.Local().Round(time.Second))
+	assert.Equal(t, paidOn.Round(time.Second), expense.Date.Local().Round(time.Second))
 
 	got, err := testDB.GetRecurringPaymentByID(ctx, p.ID, userID)
 	require.NoError(t, err)
@@ -378,7 +378,7 @@ func TestMarkRecurringPaymentPaidCar(t *testing.T) {
 	assert.Equal(t, rpDate(2027, 5, 20), res.Payment.DueDate)
 	assert.Equal(t, 400.0, *res.Payment.ExpectedAmount, "amount not remembered when flag is off")
 
-	expense, err := testDB.GetCarExpenseByID(context.Background(), res.ExpenseID, userID)
+	expense, err := testDB.GetExpenseByID(context.Background(), models.SectionCar, res.ExpenseID, userID)
 	require.NoError(t, err)
 	assert.Equal(t, 420.0, expense.Amount)
 	assert.Equal(t, "Insurance", expense.Type)
@@ -395,7 +395,7 @@ func TestMarkRecurringPaymentPaidZeroAmount(t *testing.T) {
 	res, err := testDB.MarkRecurringPaymentPaid(ctx, userID, p.ID, 0, rpDate(2026, 12, 1))
 	require.NoError(t, err, "a free month still records an expense")
 
-	expense, err := testDB.GetHouseExpenseByID(context.Background(), res.ExpenseID, userID)
+	expense, err := testDB.GetExpenseByID(context.Background(), models.SectionHouse, res.ExpenseID, userID)
 	require.NoError(t, err)
 	assert.Equal(t, 0.0, expense.Amount)
 }
@@ -418,7 +418,7 @@ func TestMarkRecurringPaymentPaidRollsBackOnFailure(t *testing.T) {
 	assert.Nil(t, got.LastPaidOn)
 	assert.Nil(t, got.ExpectedAmount)
 
-	expenses, err := testDB.GetHouseExpensesForMonth(context.Background(), time.December, 2026, userID)
+	expenses, err := testDB.GetExpensesForMonth(context.Background(), models.SectionHouse, time.December, 2026, userID)
 	require.NoError(t, err)
 	assert.Empty(t, expenses, "no expense left behind")
 }

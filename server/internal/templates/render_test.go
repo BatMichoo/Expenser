@@ -78,15 +78,15 @@ func TestNavUsesExpenserIcons(t *testing.T) {
 	assert.Equal(t, 1, doc.Find("details.settings-menu").Length(), "the rest is the theme's header")
 }
 
-func sampleHouseExpense() *models.HouseExpense {
-	return &models.HouseExpense{
-		ID:            42,
-		UtilityTypeID: 3,
-		UtilityType:   "Gas",
-		Amount:        85.01,
-		ExpenseDate:   time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC),
-		Notes:         "Meter read",
-		Metadata:      []byte(`{"quantity": 42.5, "price_per_unit": 2}`),
+func sampleHouseExpense() *models.Expense {
+	return &models.Expense{Section: models.SectionHouse,
+		ID:       42,
+		TypeID:   3,
+		Type:     "Gas",
+		Amount:   85.01,
+		Date:     time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC),
+		Notes:    "Meter read",
+		Metadata: []byte(`{"quantity": 42.5, "price_per_unit": 2}`),
 	}
 }
 
@@ -120,7 +120,7 @@ func TestHouseRowDiscountShown(t *testing.T) {
 }
 
 func TestCarRowCompactMarkup(t *testing.T) {
-	e := &models.CarExpense{ID: 7, Type: "Fuel", Amount: 60, Date: time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)}
+	e := &models.Expense{Section: models.SectionCar, ID: 7, Type: "Fuel", Amount: 60, Date: time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)}
 	doc := parseHTML(t, "<table>"+render(t, "car-exp-row", map[string]any{"Exp": e, "Lang": "en"})+"</table>")
 	row := doc.Find("tr#exp-7")
 	assert.True(t, row.HasClass("exp-row"))
@@ -299,12 +299,12 @@ func TestRowActionsAreLabelledIcons(t *testing.T) {
 	assert.Equal(t, "/house/expenses/delete/42", hx)
 }
 
-func houseTypes() []models.HomeUtilityType {
-	return []models.HomeUtilityType{{ID: 1, Name: "Electricity"}, {ID: 3, Name: "Gas"}, {ID: 7, Name: "Other"}}
+func houseTypes() []models.TypeOption {
+	return []models.TypeOption{{ID: 1, Name: "Electricity"}, {ID: 3, Name: "Gas"}, {ID: 7, Name: "Other"}}
 }
 
-func carTypes() []models.CarExpenseType {
-	return []models.CarExpenseType{{ID: 1, Name: "Fuel"}, {ID: 3, Name: "Insurance"}}
+func carTypes() []models.TypeOption {
+	return []models.TypeOption{{ID: 1, Name: "Fuel"}, {ID: 3, Name: "Insurance"}}
 }
 
 // assertSheetForm checks the parts every add/edit sheet shares.
@@ -344,7 +344,7 @@ func TestCreateHouseFormChips(t *testing.T) {
 
 func TestEditHouseFormDelete(t *testing.T) {
 	e := sampleHouseExpense()
-	doc := parseHTML(t, render(t, "edit-house-exp-form", &models.EditHouseFormData{Expense: e, Types: houseTypes(), Lang: "en"}))
+	doc := parseHTML(t, render(t, "edit-house-exp-form", &models.EditExpenseFormData{Expense: e, Types: houseTypes(), Lang: "en"}))
 	assertSheetForm(t, doc, 3, "/house/expenses/metadata")
 	checked, _ := doc.Find(`input[name="typeID"][checked]`).Attr("value")
 	assert.Equal(t, "3", checked)
@@ -369,8 +369,8 @@ func TestCreateCarFormChips(t *testing.T) {
 }
 
 func TestEditCarFormDelete(t *testing.T) {
-	e := &models.CarExpense{ID: 7, ExpenseTypeID: 1, Type: "Fuel", Amount: 60, Notes: "Shell", Date: time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)}
-	doc := parseHTML(t, render(t, "edit-car-exp-form", &models.EditCarFormData{Expense: e, Types: carTypes(), Lang: "en"}))
+	e := &models.Expense{Section: models.SectionCar, ID: 7, TypeID: 1, Type: "Fuel", Amount: 60, Notes: "Shell", Date: time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)}
+	doc := parseHTML(t, render(t, "edit-car-exp-form", &models.EditExpenseFormData{Expense: e, Types: carTypes(), Lang: "en"}))
 	assertSheetForm(t, doc, 2, "/car/expenses/metadata")
 	checked, _ := doc.Find(`input[name="typeID"][checked]`).Attr("value")
 	assert.Equal(t, "1", checked)

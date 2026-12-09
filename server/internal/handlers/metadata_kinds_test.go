@@ -46,5 +46,5 @@ func TestParseMetadataFromForm(t *testing.T) {
 
 	var m models.MaintenanceMetadata
 	require.NoError(t, json.Unmarshal([]byte(parse(models.CarMetadata, models.CarMaintenance)), &m))
-	assert.Equal(t, models.CarExpense{ExpenseTypeID: models.CarMaintenance, Metadata: models.Metadata(parse(models.CarMetadata, models.CarMaintenance))}.UnmarshalMetadata(), m)
+	assert.Equal(t, models.Expense{Section: models.SectionCar, TypeID: models.CarMaintenance, Metadata: models.Metadata(parse(models.CarMetadata, models.CarMaintenance))}.UnmarshalMetadata(), m)
 }

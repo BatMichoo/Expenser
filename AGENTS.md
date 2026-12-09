@@ -70,7 +70,10 @@ Charts are **server-rendered inline SVG**; there is no chart library and no char
 The application uses a manual repository-like pattern located in `internal/db/`.
 
 - `db.go`: Initializes the connection and runs migrations.
-- `user.go`, `car.go`, `home.go`: Contains methods on the `DB` struct for specific entity operations.
+- `expenses.go`, `groceries.go`, `recurring_payments.go`, ...: methods on the `DB` struct for each entity.
+- House and car expenses are one `models.Expense` with a `Section`: one set of queries (`expenses.go`, tables from `expenseTableFor` in `sections.go`), one month-view builder (`MonthViewService.ForSection`) and one `handlers.ExpenseHandler`, configured per section by `houseSection` / `carSection`. A new house/car-style section is one more of each.
+- An expense type's metadata (struct, form parsing, form template) is one entry in `models.HouseMetadata` / `models.CarMetadata`.
+- Multi-step writes go through `db.inTx`.
 - Uses `database/sql` for direct SQL execution, providing full control over queries.
 
 ### Authentication

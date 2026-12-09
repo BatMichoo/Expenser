@@ -51,8 +51,7 @@ type MonthView struct {
 	HasEstimate      bool
 	EstimateFromPace bool              // no history yet: based on the daily pace alone
 	UpcomingBills    []UpcomingPayment // unpaid bills for this section, next 30 days
-	House            []HouseExpense
-	Car              []CarExpense
+	Expenses         []Expense         // house or car
 	Groceries        []GroceriesExpense
 	Lang             string
 }

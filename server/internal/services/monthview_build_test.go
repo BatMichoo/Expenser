@@ -13,7 +13,7 @@ import (
 )
 
 type fakeMonthStore struct {
-	house         []models.HouseExpense
+	house         []models.Expense
 	groceries     []models.GroceriesExpense
 	totals        map[string]float64
 	gotMonth      time.Month
@@ -36,36 +36,36 @@ func (f *fakeMonthStore) spendHistory(section string, from, to time.Time) ([]mod
 	f.historySection, f.historyFrom, f.historyTo = section, from, to
 	return f.history, nil
 }
-func (f *fakeMonthStore) GetHouseSpendHistory(_ context.Context, _ uuid.UUID, from, to time.Time) ([]models.SpendEntry, error) {
-	return f.spendHistory("house", from, to)
-}
-func (f *fakeMonthStore) GetCarSpendHistory(_ context.Context, _ uuid.UUID, from, to time.Time) ([]models.SpendEntry, error) {
-	return f.spendHistory("car", from, to)
+func (f *fakeMonthStore) GetExpenseSpendHistory(_ context.Context, sec models.Section, _ uuid.UUID, from, to time.Time) ([]models.SpendEntry, error) {
+	return f.spendHistory(string(sec), from, to)
 }
 func (f *fakeMonthStore) GetGroceriesSpendHistory(_ context.Context, _ uuid.UUID, from, to time.Time) ([]models.SpendEntry, error) {
 	return f.spendHistory("groceries", from, to)
 }
 
-func (f *fakeMonthStore) GetHouseExpensesForMonth(_ context.Context, m time.Month, y int, _ uuid.UUID) ([]models.HouseExpense, error) {
+// Only the house section has expenses; car has none.
+func (f *fakeMonthStore) GetExpensesForMonth(_ context.Context, sec models.Section, m time.Month, y int, _ uuid.UUID) ([]models.Expense, error) {
+	if sec != models.SectionHouse {
+		return []models.Expense{}, nil
+	}
 	f.gotMonth, f.gotYear = m, y
-	rows := append([]models.HouseExpense(nil), f.house...)
+	rows := append([]models.Expense(nil), f.house...)
+	for i := range rows {
+		rows[i].Section = sec
+	}
 	return rows, nil
 }
-func (f *fakeMonthStore) GetHouseMonthlyTotals(_ context.Context, _ uuid.UUID, from, to time.Time) (map[string]float64, error) {
-	f.gotFrom, f.gotTo = from, to
+func (f *fakeMonthStore) GetExpenseMonthlyTotals(_ context.Context, sec models.Section, _ uuid.UUID, from, to time.Time) (map[string]float64, error) {
+	if sec == models.SectionHouse {
+		f.gotFrom, f.gotTo = from, to
+	}
 	return f.totals, nil
 }
-func (f *fakeMonthStore) GetHouseUtilityTypes(_ context.Context) ([]models.HomeUtilityType, error) {
-	return []models.HomeUtilityType{{ID: 2, Name: "Water"}, {ID: 3, Name: "Gas"}}, nil
-}
-func (f *fakeMonthStore) GetCarExpensesForMonth(context.Context, time.Month, int, uuid.UUID) ([]models.CarExpense, error) {
-	return []models.CarExpense{}, nil
-}
-func (f *fakeMonthStore) GetCarMonthlyTotals(context.Context, uuid.UUID, time.Time, time.Time) (map[string]float64, error) {
-	return f.totals, nil
-}
-func (f *fakeMonthStore) GetCarExpenseTypes(_ context.Context) ([]models.CarExpenseType, error) {
-	return []models.CarExpenseType{}, nil
+func (f *fakeMonthStore) GetSectionTypes(_ context.Context, sec models.Section) ([]models.TypeOption, error) {
+	if sec != models.SectionHouse {
+		return []models.TypeOption{}, nil
+	}
+	return []models.TypeOption{{ID: 2, Name: "Water"}, {ID: 3, Name: "Gas"}}, nil
 }
 func (f *fakeMonthStore) GetGroceriesExpensesForMonth(context.Context, time.Month, int, uuid.UUID) ([]models.GroceriesExpense, error) {
 	rows := append([]models.GroceriesExpense(nil), f.groceries...)
@@ -74,11 +74,10 @@ func (f *fakeMonthStore) GetGroceriesExpensesForMonth(context.Context, time.Mont
 func (f *fakeMonthStore) GetGroceriesMonthlyTotals(context.Context, uuid.UUID, time.Time, time.Time) (map[string]float64, error) {
 	return f.totals, nil
 }
-func (f *fakeMonthStore) GetHouseTypeTotals(_ context.Context, _ uuid.UUID, from, to time.Time) (map[string]float64, error) {
-	f.typeFrom, f.typeTo = from, to
-	return f.typeTotals, nil
-}
-func (f *fakeMonthStore) GetCarTypeTotals(context.Context, uuid.UUID, time.Time, time.Time) (map[string]float64, error) {
+func (f *fakeMonthStore) GetExpenseTypeTotals(_ context.Context, sec models.Section, _ uuid.UUID, from, to time.Time) (map[string]float64, error) {
+	if sec == models.SectionHouse {
+		f.typeFrom, f.typeTo = from, to
+	}
 	return f.typeTotals, nil
 }
 func (f *fakeMonthStore) GetGroceriesCategoryTotals(context.Context, uuid.UUID, time.Time, time.Time) (map[string]float64, error) {
@@ -94,10 +93,10 @@ func (f *fakeMonthStore) GetAllCategories(_ context.Context) ([]models.Category,
 
 func newMonthStore() *fakeMonthStore {
 	return &fakeMonthStore{
-		house: []models.HouseExpense{
-			{ID: 1, UtilityTypeID: 3, UtilityType: "Gas", Amount: 85, Notes: "meter"},
-			{ID: 2, UtilityTypeID: 2, UtilityType: "Water", Amount: 20},
-			{ID: 3, UtilityTypeID: 3, UtilityType: "Gas", Amount: 15},
+		house: []models.Expense{
+			{ID: 1, TypeID: 3, Type: "Gas", Amount: 85, Notes: "meter"},
+			{ID: 2, TypeID: 2, Type: "Water", Amount: 20},
+			{ID: 3, TypeID: 3, Type: "Gas", Amount: 15},
 		},
 		totals:     map[string]float64{"2026-01": 50, "2026-10": 100, "2026-11": 120},
 		typeTotals: map[string]float64{"Gas": 300},
@@ -125,7 +124,7 @@ func TestHouseMonthView(t *testing.T) {
 	assert.Equal(t, "2026-10", v.PrevMonth)
 	assert.Equal(t, "2026-12", v.NextMonth)
 	assert.True(t, v.IsCurrent)
-	assert.Len(t, v.House, 3)
+	assert.Len(t, v.Expenses, 3)
 	assert.InDelta(t, 120, v.Summary.Total, 0.001)
 	assert.Equal(t, "Gas", v.Summary.TopType)
 	require.True(t, v.HasChange)
@@ -188,19 +187,19 @@ func TestHouseMonthViewFilters(t *testing.T) {
 
 	v, err := svc.House(context.Background(), uuid.New(), YearMonth{2026, time.November}, MonthFilter{TypeID: 3}, "en", now)
 	require.NoError(t, err)
-	assert.Len(t, v.House, 2, "type filter")
+	assert.Len(t, v.Expenses, 2, "type filter")
 	assert.InDelta(t, 120, v.Summary.Total, 0.001, "KPIs ignore filters")
 	assert.True(t, v.Filtered)
 
 	v, err = svc.House(context.Background(), uuid.New(), YearMonth{2026, time.November}, MonthFilter{Query: "METER"}, "en", now)
 	require.NoError(t, err)
-	require.Len(t, v.House, 1)
-	assert.Equal(t, 1, v.House[0].ID)
+	require.Len(t, v.Expenses, 1)
+	assert.Equal(t, 1, v.Expenses[0].ID)
 
 	v, err = svc.House(context.Background(), uuid.New(), YearMonth{2026, time.November}, MonthFilter{Query: "вода"}, "bg", now)
 	require.NoError(t, err)
-	require.Len(t, v.House, 1, "matches the Bulgarian type name")
-	assert.Equal(t, 2, v.House[0].ID)
+	require.Len(t, v.Expenses, 1, "matches the Bulgarian type name")
+	assert.Equal(t, 2, v.Expenses[0].ID)
 }
 
 func TestGroceriesMonthViewUsesNetAmounts(t *testing.T) {
@@ -249,9 +248,9 @@ func TestHouseMonthViewUpcomingBills(t *testing.T) {
 func TestHouseMonthViewSubtractsDiscounts(t *testing.T) {
 	require.NoError(t, utilities.InitI18n())
 	store := newMonthStore()
-	store.house = []models.HouseExpense{
-		{ID: 1, UtilityTypeID: 3, UtilityType: "Gas", Amount: 85, DiscountAmount: 5},
-		{ID: 2, UtilityTypeID: 2, UtilityType: "Water", Amount: 20},
+	store.house = []models.Expense{
+		{ID: 1, TypeID: 3, Type: "Gas", Amount: 85, DiscountAmount: 5},
+		{ID: 2, TypeID: 2, Type: "Water", Amount: 20},
 	}
 	v, err := NewMonthViewService(store).House(context.Background(), uuid.New(), YearMonth{2026, time.November}, MonthFilter{}, "en", time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC))
 	require.NoError(t, err)
@@ -298,7 +297,7 @@ func TestGroceriesBreakdownColoursByRank(t *testing.T) {
 func TestHouseBreakdownKeepsTypeColours(t *testing.T) {
 	require.NoError(t, utilities.InitI18n())
 	store := newMonthStore()
-	store.house = []models.HouseExpense{{ID: 1, UtilityTypeID: 3, UtilityType: "Gas", Amount: 85}}
+	store.house = []models.Expense{{ID: 1, TypeID: 3, Type: "Gas", Amount: 85}}
 	v, err := NewMonthViewService(store).House(context.Background(), uuid.New(), YearMonth{2026, time.November}, MonthFilter{}, "en", time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC))
 	require.NoError(t, err)
 	require.NotEmpty(t, v.Breakdown)
