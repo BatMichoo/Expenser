@@ -141,7 +141,8 @@ func main() {
 // shutdownTimeout is how long requests in flight get to finish on shutdown.
 const shutdownTimeout = 8 * time.Second
 
-// smtpMailer is the mail sender, or nil when SMTP isn't configured.
+// smtpMailer is the mail sender, or services.NoMailer when SMTP isn't
+// configured.
 func smtpMailer(cfg *config.Config) services.Mailer {
 	smtpCfg := services.SMTPConfig{
 		Host:     cfg.SMTP.Host,
@@ -151,7 +152,7 @@ func smtpMailer(cfg *config.Config) services.Mailer {
 		From:     cfg.SMTP.From,
 	}
 	if !smtpCfg.Configured() {
-		return nil
+		return services.NoMailer{}
 	}
 	log.Printf("Email is sent via %s:%s.", smtpCfg.Host, smtpCfg.Port)
 	return services.NewSMTPMailer(smtpCfg)
@@ -160,7 +161,7 @@ func smtpMailer(cfg *config.Config) services.Mailer {
 // reminderNotifier emails reminders when there is a mailer; otherwise they
 // are only written to the log (development, CI).
 func reminderNotifier(mailer services.Mailer, links *services.ReminderLinkBuilder) services.Notifier {
-	if mailer == nil {
+	if _, none := mailer.(services.NoMailer); none {
 		log.Println("SMTP not configured: reminders are logged, not emailed.")
 		return services.NewConsoleNotifier(nil)
 	}

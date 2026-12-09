@@ -26,7 +26,8 @@ import (
 type BillsHandler struct {
 	store BillsStore
 	bills *services.RecurringPaymentService
-	// Mailer sends the dev-mode test email; nil when SMTP isn't configured.
+	// Mailer sends the dev-mode test email (services.NoMailer when SMTP
+	// isn't configured).
 	Mailer  services.Mailer
 	Links   *services.ReminderLinkBuilder // nil: emails have no links
 	DevMode bool
@@ -531,12 +532,13 @@ func (h *BillsHandler) SendTestEmail(c *gin.Context) error {
 	if !models.ValidEmail(email) {
 		return badRequest("error.invalid_email", models.ErrInvalidEmail)
 	}
-	if h.Mailer == nil {
+	u, _ := middleware.CurrentUser(c)
+	err := h.Mailer.Send(c.Request.Context(), services.BuildTestReminderEmail(u.Name, lang, email, time.Now(), h.Links))
+	if errors.Is(err, services.ErrMailNotConfigured) {
 		renderError(c, http.StatusServiceUnavailable, utilities.T(lang, "settings.test_failed"), utilities.T(lang, "settings.smtp_not_configured"))
 		return nil
 	}
-	u, _ := middleware.CurrentUser(c)
-	if err := h.Mailer.Send(c.Request.Context(), services.BuildTestReminderEmail(u.Name, lang, email, time.Now(), h.Links)); err != nil {
+	if err != nil {
 		log.Printf("test email to %s: %v", email, err)
 		renderError(c, http.StatusBadGateway, utilities.T(lang, "settings.test_failed"), err.Error())
 		return nil

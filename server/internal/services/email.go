@@ -3,6 +3,7 @@ package services
 import (
 	"bytes"
 	"context"
+	"errors"
 	"expenser/internal/models"
 	"expenser/internal/utilities"
 	"fmt"
@@ -22,10 +23,20 @@ type EmailMessage struct {
 	HTML    string // HTML body
 }
 
-// Mailer delivers rendered emails (SMTPMailer in production).
+// Mailer delivers rendered emails (SMTPMailer in production, NoMailer
+// when SMTP isn't configured).
 type Mailer interface {
 	Send(ctx context.Context, m EmailMessage) error
 }
+
+// ErrMailNotConfigured is NoMailer's answer to every Send.
+var ErrMailNotConfigured = errors.New("email is not configured")
+
+// NoMailer is the Mailer used when SMTP isn't configured: it sends nothing
+// and reports ErrMailNotConfigured.
+type NoMailer struct{}
+
+func (NoMailer) Send(context.Context, EmailMessage) error { return ErrMailNotConfigured }
 
 // EmailNotifier sends reminders as emails in the bill owner's language.
 type EmailNotifier struct {

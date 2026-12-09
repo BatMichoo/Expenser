@@ -82,7 +82,7 @@ type Deps struct {
 	HomeServerURL string
 	ReceiptAI     *gemini.GeminiService
 	Snooze        *services.SnoozeSigner
-	Mailer        services.Mailer               // nil: SMTP isn't configured
+	Mailer        services.Mailer               // nil or services.NoMailer: SMTP isn't configured
 	Links         *services.ReminderLinkBuilder // nil: emails have no links
 	DevMode       bool                          // developer helpers (test email), and no login needed
 }
@@ -104,6 +104,9 @@ type handlerSet struct {
 // share them (the month views serve house, car and groceries).
 func newHandlers(d Deps) *handlerSet {
 	months := services.NewMonthViewService(d.Store)
+	if d.Mailer == nil {
+		d.Mailer = services.NoMailer{}
+	}
 	return &handlerSet{
 		root:      &RootHandler{homes: services.NewHomeService(d.Store), lanDomain: d.LanDomain},
 		snooze:    NewSnoozeHandler(d.Store, d.Snooze),
