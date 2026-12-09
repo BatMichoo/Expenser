@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"time"
 
@@ -44,22 +45,20 @@ func (db *DB) CreateBackfillExpenses(ctx context.Context, e models.BackfillExpen
 	}
 	query := fmt.Sprintf(`INSERT INTO %s (%s, amount, discount_amount, expense_date, notes, metadata, created_by)
 		VALUES ($1, $2, $3, $4, $5, '{}', $6)`, t.Table, t.TypeColumn)
-	tx, err := db.conn.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("failed to backfill: %w", err)
-	}
-	defer tx.Rollback()
-	stmt, err := tx.PrepareContext(ctx, query)
-	if err != nil {
-		return fmt.Errorf("failed to backfill: %w", err)
-	}
-	defer stmt.Close()
-	for _, d := range dates {
-		if _, err := stmt.ExecContext(ctx, e.TypeID, e.Amount, e.Discount, d, e.Notes, e.UserID); err != nil {
-			return fmt.Errorf("failed to backfill %s: %w", d.Format("2006-01-02"), err)
+	err = db.inTx(ctx, func(tx *sql.Tx) error {
+		stmt, err := tx.PrepareContext(ctx, query)
+		if err != nil {
+			return err
 		}
-	}
-	if err := tx.Commit(); err != nil {
+		defer stmt.Close()
+		for _, d := range dates {
+			if _, err := stmt.ExecContext(ctx, e.TypeID, e.Amount, e.Discount, d, e.Notes, e.UserID); err != nil {
+				return fmt.Errorf("%s: %w", d.Format("2006-01-02"), err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
 		return fmt.Errorf("failed to backfill: %w", err)
 	}
 	return nil

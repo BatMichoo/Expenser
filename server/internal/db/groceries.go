@@ -39,11 +39,6 @@ const insertGroceriesSQL = `
 		RETURNING id, created_at, size_status, (SELECT name FROM grocery_categories WHERE id = $2),
 			quantity, unit_price, discount_per_unit, total_price, total_discount, unit, unit_size::float8`
 
-// execQuerier is a *sql.DB or *sql.Tx.
-type execQuerier interface {
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-}
-
 // insertGroceriesExpense stores input and fills in its ID, creation time,
 // size status and category name, and the amounts and size as stored
 // (rounded to the columns), so it can be shown without reading it back.
@@ -85,19 +80,16 @@ func (db *DB) CreateGroceriesExpense(ctx context.Context, input *models.Grocerie
 // CreateGroceriesExpenses stores the purchases of one receipt, all or
 // nothing, filling in each one like CreateGroceriesExpense.
 func (db *DB) CreateGroceriesExpenses(ctx context.Context, items []*models.GroceriesExpense) error {
-	tx, err := db.conn.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("failed to begin groceries batch: %w", err)
-	}
-	defer tx.Rollback() //nolint:errcheck // no-op after Commit
-
-	for i, item := range items {
-		if err := insertGroceriesExpense(ctx, tx, item); err != nil {
-			return fmt.Errorf("failed to save item %d: %w", i, err)
+	err := db.inTx(ctx, func(tx *sql.Tx) error {
+		for i, item := range items {
+			if err := insertGroceriesExpense(ctx, tx, item); err != nil {
+				return fmt.Errorf("item %d: %w", i, err)
+			}
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("failed to commit groceries batch: %w", err)
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("failed to save groceries batch: %w", err)
 	}
 	return nil
 }

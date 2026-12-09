@@ -200,3 +200,26 @@ func queryAll[T any](ctx context.Context, conn *sql.DB, scan func(rowScanner, *T
 	}
 	return out, rows.Err()
 }
+
+// execQuerier is a *sql.DB or *sql.Tx.
+type execQuerier interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// inTx runs fn in a transaction: it commits when fn returns nil and rolls
+// back otherwise (also when fn panics). fn's error is returned as is;
+// begin and commit failures are wrapped.
+func (db *DB) inTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
+	tx, err := db.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck // no-op after Commit
+	if err := fn(tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit transaction: %w", err)
+	}
+	return nil
+}

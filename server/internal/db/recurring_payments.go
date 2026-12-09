@@ -325,16 +325,24 @@ func (db *DB) GetUpcomingRecurringPayments(ctx context.Context, userID uuid.UUID
 // Returns sql.ErrNoRows (wrapped) when the payment does not exist or
 // belongs to another user.
 func (db *DB) MarkRecurringPaymentPaid(ctx context.Context, userID, id uuid.UUID, amount float64, paidOn time.Time) (*models.PaidRecurringPayment, error) {
-	tx, err := db.conn.BeginTx(ctx, nil)
+	var result *models.PaidRecurringPayment
+	err := db.inTx(ctx, func(tx *sql.Tx) error {
+		var err error
+		result, err = markPaidTx(ctx, tx, userID, id, amount, paidOn)
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to mark recurring payment paid: %w", err)
 	}
-	defer tx.Rollback()
+	return result, nil
+}
 
+// markPaidTx is MarkRecurringPaymentPaid's work inside its transaction.
+func markPaidTx(ctx context.Context, tx *sql.Tx, userID, id uuid.UUID, amount float64, paidOn time.Time) (*models.PaidRecurringPayment, error) {
 	p, err := scanRecurringPayment(tx.QueryRowContext(ctx,
 		recurringPaymentSelect+` WHERE rp.id = $1 AND rp.user_id = $2 FOR UPDATE OF rp`, id, userID))
 	if err != nil {
-		return nil, fmt.Errorf("failed to mark recurring payment paid: %w", err)
+		return nil, err
 	}
 
 	notes := p.Name
@@ -344,7 +352,7 @@ func (db *DB) MarkRecurringPaymentPaid(ctx context.Context, userID, id uuid.UUID
 
 	t, err := expenseTableFor(p.Category)
 	if err != nil {
-		return nil, fmt.Errorf("failed to mark recurring payment paid: %w", err)
+		return nil, err
 	}
 	expenseQuery := fmt.Sprintf(`INSERT INTO %s (%s, amount, discount_amount, expense_date, notes, metadata, created_by)
 		VALUES ($1, $2, 0, $3, $4, '{}', $5) RETURNING id`, t.Table, t.TypeColumn)
@@ -352,12 +360,12 @@ func (db *DB) MarkRecurringPaymentPaid(ctx context.Context, userID, id uuid.UUID
 
 	result := &models.PaidRecurringPayment{PaidDue: p.DueDate}
 	if err := tx.QueryRowContext(ctx, expenseQuery, typeID, amount, paidOn, notes, userID).Scan(&result.ExpenseID); err != nil {
-		return nil, fmt.Errorf("failed to create expense for recurring payment: %w", err)
+		return nil, fmt.Errorf("create expense: %w", err)
 	}
 
 	nextDue, err := p.NextDueAfter(p.DueDate)
 	if err != nil {
-		return nil, fmt.Errorf("failed to compute next due date: %w", err)
+		return nil, fmt.Errorf("compute next due date: %w", err)
 	}
 	paidDate := models.DateOnly(paidOn)
 	p.DueDate = nextDue
@@ -376,11 +384,7 @@ func (db *DB) MarkRecurringPaymentPaid(ctx context.Context, userID, id uuid.UUID
 		p.DueDate, paidDate, p.ExpectedAmount, p.ID,
 	).Scan(&p.UpdatedAt)
 	if err != nil {
-		return nil, fmt.Errorf("failed to advance recurring payment: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("failed to mark recurring payment paid: %w", err)
+		return nil, fmt.Errorf("advance due date: %w", err)
 	}
 	result.Payment = p
 	return result, nil
