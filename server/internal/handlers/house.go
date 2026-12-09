@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"expenser/internal/models"
 	"expenser/internal/services"
 	"expenser/internal/utilities"
@@ -35,7 +34,7 @@ func (h *HouseHandler) parseHouseExpenseForm(c *gin.Context) (*models.HouseExpen
 		UtilityTypeID:  f.TypeID,
 		ExpenseDate:    f.Date,
 		Notes:          f.Notes,
-		Metadata:       h.parseHouseMetadata(c, f.TypeID),
+		Metadata:       parseMetadata(c, models.HouseMetadata, f.TypeID),
 	}, nil
 }
 
@@ -60,67 +59,10 @@ func (h *HouseHandler) GetCreateHouseForm(c *gin.Context) error {
 	return nil
 }
 
-func (h *HouseHandler) parseHouseMetadata(c *gin.Context, typeID int) models.Metadata {
-	var metadata any
-
-	switch typeID {
-	case models.UtilityElectricity:
-		kWhDay, _ := strconv.ParseFloat(c.Request.PostFormValue("kWhDay"), 64)
-		kWhNight, _ := strconv.ParseFloat(c.Request.PostFormValue("kWhNight"), 64)
-		priceDay, _ := strconv.ParseFloat(c.Request.PostFormValue("priceDay"), 64)
-		priceNight, _ := strconv.ParseFloat(c.Request.PostFormValue("priceNight"), 64)
-		metadata = models.ElectricityMetadata{
-			KWhDay:     kWhDay,
-			KWhNight:   kWhNight,
-			PriceDay:   priceDay,
-			PriceNight: priceNight,
-		}
-	case models.UtilityWater:
-		qty, _ := strconv.ParseFloat(c.Request.PostFormValue("quantity"), 64)
-		price, _ := strconv.ParseFloat(c.Request.PostFormValue("pricePerUnit"), 64)
-		metadata = models.WaterMetadata{
-			Quantity:     qty,
-			PricePerUnit: price,
-		}
-	case models.UtilityGas:
-		qty, _ := strconv.ParseFloat(c.Request.PostFormValue("quantity"), 64)
-		price, _ := strconv.ParseFloat(c.Request.PostFormValue("pricePerUnit"), 64)
-		metadata = models.GasMetadata{
-			Quantity:     qty,
-			PricePerUnit: price,
-		}
-	case models.UtilityInternet, models.UtilityTV:
-		metadata = models.InternetTVMetadata{
-			Provider: c.Request.PostFormValue("provider"),
-			Plan:     c.Request.PostFormValue("plan"),
-		}
-	case models.UtilityOther:
-		metadata = models.OtherMetadata{
-			CustomName: c.Request.PostFormValue("customName"),
-		}
-	default:
-		return nil
-	}
-
-	data, _ := json.Marshal(metadata)
-	return data
-}
-
 // GetMetadataFields returns the HTML fragment for specific metadata fields based on typeID
 func (h *HouseHandler) GetMetadataFields(c *gin.Context) error {
 	typeID, _ := strconv.Atoi(c.Query("typeID"))
-	return renderMetadataFields(c, houseMetadataTemplates[typeID])
-}
-
-// houseMetadataTemplates are the extra form fields of each utility type
-// that records metadata.
-var houseMetadataTemplates = map[int]string{
-	models.UtilityElectricity: "house-metadata-electricity",
-	models.UtilityWater:       "house-metadata-water",
-	models.UtilityGas:         "house-metadata-gas",
-	models.UtilityInternet:    "house-metadata-internettv",
-	models.UtilityTV:          "house-metadata-internettv",
-	models.UtilityOther:       "house-metadata-other",
+	return renderMetadataFields(c, models.HouseMetadata[typeID].Form)
 }
 
 // CreateHouseExpense handles the HTTP POST request to create a new home expense.

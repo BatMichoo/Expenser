@@ -1,13 +1,16 @@
 package handlers
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
+	"expenser/internal/models"
 	"expenser/internal/utilities"
 
 	"github.com/gin-gonic/gin"
@@ -76,4 +79,26 @@ func paramID(c *gin.Context) (int, error) {
 		return 0, badRequest("error.invalid_id", err)
 	}
 	return id, nil
+}
+
+// parseMetadata reads the metadata of the expense type from the submitted
+// form as JSON, or nil when the type records none (see models.HouseMetadata).
+func parseMetadata(c *gin.Context, kinds map[int]models.MetadataKind, typeID int) models.Metadata {
+	k, ok := kinds[typeID]
+	if !ok {
+		return nil
+	}
+	data, _ := json.Marshal(k.Parse(c.Request.PostFormValue))
+	return data
+}
+
+// renderMetadataFields renders the metadata fields template, or an empty
+// response when the type has none.
+func renderMetadataFields(c *gin.Context, tmpl string) error {
+	if tmpl == "" {
+		c.Status(http.StatusOK)
+		return nil
+	}
+	c.HTML(http.StatusOK, tmpl, gin.H{"Lang": currentLang(c)})
+	return nil
 }

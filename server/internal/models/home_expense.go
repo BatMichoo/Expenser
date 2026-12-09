@@ -22,7 +22,7 @@ type HouseExpense struct {
 // UnmarshalMetadata returns the metadata struct for the expense's utility
 // type, or nil when it has none.
 func (h HouseExpense) UnmarshalMetadata() any {
-	return decodeMetadata(h.Metadata, newHouseMetadata(h.UtilityTypeID))
+	return decodeMetadata(h.Metadata, newMetadata(HouseMetadata, h.UtilityTypeID))
 }
 
 // ElectricityMetadata represents detailed info for electricity bills

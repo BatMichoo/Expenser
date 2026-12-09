@@ -37,43 +37,16 @@ const GroceryCategoryOther = 7
 // GroceryCategoryOtherName is the name of GroceryCategoryOther.
 const GroceryCategoryOtherName = "Other"
 
-// newHouseMetadata returns a pointer to an empty metadata struct for the
-// utility type, or nil when the type records no metadata.
-func newHouseMetadata(typeID int) any {
-	switch typeID {
-	case UtilityElectricity:
-		return &ElectricityMetadata{}
-	case UtilityWater:
-		return &WaterMetadata{}
-	case UtilityGas:
-		return &GasMetadata{}
-	case UtilityInternet, UtilityTV:
-		return &InternetTVMetadata{}
-	case UtilityOther:
-		return &OtherMetadata{}
+// newMetadata returns a pointer to an empty metadata struct for the type
+// in kinds (HouseMetadata or CarMetadata), or nil when it records none.
+func newMetadata(kinds map[int]MetadataKind, typeID int) any {
+	if k, ok := kinds[typeID]; ok {
+		return k.New()
 	}
 	return nil
 }
 
-// newCarMetadata is newHouseMetadata for car expense types.
-func newCarMetadata(typeID int) any {
-	switch typeID {
-	case CarFuel:
-		return &FuelMetadata{}
-	case CarMaintenance:
-		return &MaintenanceMetadata{}
-	case CarInsurance:
-		return &InsuranceMetadata{}
-	case CarParkingTolls:
-		return &ParkingTollsMetadata{}
-	case CarOther:
-		return &OtherMetadata{}
-	}
-	return nil
-}
-
-// decodeMetadata unmarshals raw into target (a pointer from newHouseMetadata
-// or newCarMetadata) and returns the struct value, or nil when there is no
+// decodeMetadata unmarshals raw into target (a pointer from newMetadata) and returns the struct value, or nil when there is no
 // metadata or it cannot be read. Unreadable metadata is logged: the expense
 // still shows, without its details.
 func decodeMetadata(raw Metadata, target any) any {

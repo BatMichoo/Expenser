@@ -22,7 +22,7 @@ type CarExpense struct {
 // UnmarshalMetadata returns the metadata struct for the expense's type, or
 // nil when it has none.
 func (c CarExpense) UnmarshalMetadata() any {
-	return decodeMetadata(c.Metadata, newCarMetadata(c.ExpenseTypeID))
+	return decodeMetadata(c.Metadata, newMetadata(CarMetadata, c.ExpenseTypeID))
 }
 
 // FuelMetadata represents detailed info for fuel purchases
