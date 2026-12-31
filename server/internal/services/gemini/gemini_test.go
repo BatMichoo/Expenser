@@ -304,3 +304,24 @@ func TestSuggestSizesNotConfigured(t *testing.T) {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// Separate discounts name items by printed position, so they must be applied
+// before repeated products are merged.
+func TestAnalyzeReceiptMergesAfterDiscounts(t *testing.T) {
+	gs, _ := fakeGemini(t, 200, reply(strings.ReplaceAll(`{"items":[
+		{"article_number":"111","name":"a","quantity":1,"total_price":2},
+		{"article_number":"111","name":"a","quantity":1,"total_price":2},
+		{"article_number":"222","name":"b","quantity":1,"total_price":5}],
+		"discounts":[{"description":"d","amount":1,"positions":[3]}]}`, "\t", ""), "STOP"))
+	a, err := gs.AnalyzeReceipt(context.Background(), jpeg)
+	require.NoError(t, err)
+	require.Len(t, a.Items, 2)
+	assert.Equal(t, 2.0, a.Items[0].Quantity)
+	assert.Zero(t, a.Items[0].TotalDiscount)
+	assert.Equal(t, 1.0, a.Items[1].TotalDiscount)
+}
+
+func TestReceiptPromptAsksForArticleNumbers(t *testing.T) {
+	assert.Contains(t, Prompts.GroceriesReceipt, `"article_number"`)
+	assert.Contains(t, Prompts.GroceriesReceipt, "ОБЩО EUR")
+}

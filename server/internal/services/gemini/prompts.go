@@ -42,7 +42,15 @@ var Prompts = &GeminiPrompts{
 
 	Units: for each item give "unit" and "unit_size", which say what ONE counted quantity of the item is. "unit" is "kg" (weight), "l" (volume) or "pc" (pieces). A weight line like "9,955 KG" means the item is sold by weight: unit "kg", unit_size 1. For packaged goods take the pack size from the product name: "1л" is unit "l", unit_size 1; "400г" is unit "kg", unit_size 0.4; "500мл" is unit "l", unit_size 0.5; "10бр" is unit "pc", unit_size 10. If the unit or size is unknown, give unit "" and unit_size 0. Do not guess.
 
-	Items: list every item once, in the order printed on the receipt. A quantity line is part of its item, not an item of its own.
+	Items: list every printed item line, in the order printed on the receipt. If the same product is printed on several lines, list each of them; do NOT combine them, that is done later. A quantity line is part of its item, not an item of its own.
+
+	Article numbers: if the receipt prints an article number or barcode for each item (e.g. Metro's "Артикул номер" column), copy its digits into "article_number" exactly as printed, including leading zeros. If there is none, or some of its digits are covered or unreadable, give "". Do not guess digits.
+
+	Metro invoices (METRO / МЕТРО): a table with one line per item and both net and VAT-inclusive amounts. The columns, left to right: "Артикул номер", "Описание", "ПТ" (БР or КГ), "Ед. цена", "Съд/бр.", "Цена МЕ", "К-во", "Сума нето", "Сума ДДС", "ОТ", "АКД", "ВКВ", "ОБЩО EUR", "ДДС" (a letter). Copy these for each item line:
+	- "units_per_pack": the "Съд/бр." number (usually 1; the weight for КГ items, e.g. 0,496) and "packs": the "К-во" number (between "Цена МЕ" and "Сума нето"). "quantity" is units_per_pack x packs. A count in the name ("4X82,5Г") is not a quantity.
+	- "net_price": "Сума нето" and "total_price": "ОБЩО EUR", the last amount on the line, about 20% more than the net one. "unit_price" is total_price / quantity.
+	A line with a negative amount and no article number right below an item ("ОТСТЪПКА ЗА К-ВО: ...", "МЕТРО ПАРТНЬОР -5% ОТСТЪПКА ...") is a discount on that item, never an item. It has two amounts: the first, under "Сума нето", is that item's "net_discount"; the last, under "ОБЩО EUR", is its "total_discount". E.g. "-0,78   566   -0,94" is net_discount 0.78 and total_discount 0.94. If an item has several such lines, add them up.
+	Every line that is not a discount is its own item, also when its article number is partly covered; never skip a line or join two different ones. The photo may be tilted, so match amounts to lines by order. "Стр. Общо" near the bottom is the net page total, not an item: copy it into "page_net_total" exactly as printed, never calculate it (0 if it is not printed or not readable). The purchase date is at the bottom of the page.
 
 	Discounts: a discount printed directly with an item belongs in that item's "total_discount" (and "discount_per_unit"). A discount printed separately, usually after the subtotal with the items it applies to (e.g. "XTRA отстъпка -3,73" followed by "Позиции:19,15"), goes in "discounts" with its amount and "positions": the 1-based numbers of those items in the printed order (here [19, 15]); do NOT also put it on the items, it is applied to them later. Give amounts as positive numbers.
 
@@ -56,8 +64,13 @@ var Prompts = &GeminiPrompts{
 	  "purchased_at": "string",
 	  "items": [
 	    {
+	      "article_number": "string",
 	      "name": "string",
 	      "quantity": number,
+	      "units_per_pack": number, // these four only if printed, otherwise 0
+	      "packs": number,
+	      "net_price": number,
+	      "net_discount": number,
 	      "unit_price": number,
 		  "discount_per_unit": number,
 	      "total_price": number,
@@ -74,6 +87,7 @@ var Prompts = &GeminiPrompts{
 	      "positions": [number]
 	    }
 	  ],
+	  "page_net_total": number,
 	  "totals": {
 	    "total_eur": number,
 	    "total_bgn": number,

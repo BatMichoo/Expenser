@@ -1643,3 +1643,13 @@ func TestBillPayFormShowsWeekendNote(t *testing.T) {
 	got := strings.Join(strings.Fields(doc.Find(".receipt-summary strong").Text()), " ")
 	assert.Contains(t, got, "Due 11.12.2026 (due Sun 13.12)")
 }
+
+func TestReceiptReviewWarnsWhenPageTotalDiffers(t *testing.T) {
+	data := map[string]any{"Lang": "en", "PurchasedAt": time.Time{}, "Items": []models.ReceiptItem{}, "Subtotal": 1.0, "Total": 1.0, "Mismatch": true, "ItemsNet": 73.57, "PageNet": 83.05}
+	warning := parseHTML(t, render(t, "groceries-receipt-edit-form", data)).Find(".receipt-warning").Text()
+	assert.Contains(t, warning, "73.57")
+	assert.Contains(t, warning, "83.05")
+
+	data["Mismatch"] = false
+	assert.Zero(t, parseHTML(t, render(t, "groceries-receipt-edit-form", data)).Find(".receipt-warning").Length())
+}

@@ -1860,6 +1860,17 @@ tr:hover .row-actions,
   color: var(--text);
 }
 
+/* The items don't add up to the printed page total */
+.receipt-warning {
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--bg-dark);
+  border-left: 3px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: 0.85rem;
+}
+
 .sheet .receipt-item {
   margin: 0;
   padding: 0.8rem;

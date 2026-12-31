@@ -237,6 +237,7 @@
   "receipt.subtotal": "Продукти",
   "receipt.discounts": "Отстъпки",
   "receipt.total": "Общо платено",
+  "receipt.total_mismatch": "Сборът на продуктите без ДДС е %s, а отпечатаният за страницата е %s. Възможно е продукт да липсва или да е разчетен грешно.",
   "receipt.store_unknown": "Бележка",
   "nav.bills": "Сметки",
   "bills.title": "Сметки",

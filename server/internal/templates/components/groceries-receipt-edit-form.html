@@ -30,6 +30,9 @@
         <dd>{{ money .Total }}</dd>
       </div>
     </dl>
+    {{ if .Mismatch }}
+    <p class="receipt-warning" role="alert">{{ printf (T .Lang "receipt.total_mismatch") (money .ItemsNet) (money .PageNet) }}</p>
+    {{ end }}
     {{ range $i, $item := .Items }}
     <fieldset class="receipt-item">
       <input type="hidden" name="items[{{ $i }}].supermarket_name" value="{{ $.Store }}" />

@@ -153,12 +153,15 @@ func (gs *GeminiService) AnalyzeReceipt(ctx context.Context, receiptData []byte)
 		return nil, badReply(reply, finish, err)
 	}
 
+	analysis.ApplyColumns()
+
 	// Discounts printed apart from their items (Kaufland's "Позиции") are put
 	// on those items here, in exact cents, instead of trusting the model's
 	// arithmetic.
 	for _, d := range analysis.ApplyDiscounts() {
 		log.Printf("receipt discount not matched to items: %q %.2f positions %v", d.Description, d.Amount, d.Positions)
 	}
+	analysis.MergeRepeatedItems()
 	return &analysis, nil
 }
 

@@ -3,10 +3,14 @@ package models
 import (
 	"math"
 	"sort"
+	"strings"
 	"time"
 )
 
 type ReceiptItem struct {
+	// ArticleNumber is the product's number printed on the line (Metro), or
+	// "" on receipts that don't print one.
+	ArticleNumber   string  `json:"article_number"`
 	Name            string  `json:"name"`
 	Quantity        float64 `json:"quantity"`
 	UnitPrice       float64 `json:"unit_price"`
@@ -18,6 +22,12 @@ type ReceiptItem struct {
 	// "pc" and how many of it ("" and 0 when unknown).
 	Unit     string  `json:"unit"`
 	UnitSize float64 `json:"unit_size"`
+	// Columns copied from invoices that print them (Metro), 0 elsewhere.
+	// ApplyColumns works the quantity and discount out from these.
+	UnitsPerPack float64 `json:"units_per_pack"`
+	Packs        float64 `json:"packs"`
+	NetPrice     float64 `json:"net_price"`
+	NetDiscount  float64 `json:"net_discount"`
 }
 
 // Discount is a discount printed apart from its items (e.g. Kaufland's
@@ -45,6 +55,8 @@ type ReceiptAnalysis struct {
 	Items       []ReceiptItem `json:"items"`
 	Discounts   []Discount    `json:"discounts"`
 	Totals      Totals        `json:"totals"`
+	// PageNetTotal is the net page total Metro prints ("Стр. Общо"), or 0.
+	PageNetTotal float64 `json:"page_net_total"`
 }
 
 // ApplyDiscounts puts each separately printed discount onto the items it
@@ -116,6 +128,89 @@ func (a *ReceiptAnalysis) applyDiscount(d Discount) bool {
 		}
 	}
 	return true
+}
+
+// ApplyColumns settles what the reader tends to get wrong on invoices with
+// net and VAT-inclusive columns. The quantity is units per pack times packs,
+// and a discount copied from the net column gets the item's own VAT added.
+func (a *ReceiptAnalysis) ApplyColumns() {
+	for i := range a.Items {
+		item := &a.Items[i]
+		if item.UnitsPerPack > 0 && item.Packs > 0 {
+			item.Quantity = math.Round(item.UnitsPerPack*item.Packs*1000) / 1000
+		}
+		net := math.Abs(item.NetDiscount)
+		if cents(net) != 0 && cents(item.TotalDiscount) == cents(net) && item.NetPrice > 0 && item.TotalPrice > item.NetPrice {
+			item.TotalDiscount = float64(cents(net*item.TotalPrice/item.NetPrice)) / 100
+		}
+	}
+}
+
+// MergeRepeatedItems combines items with the same article number into the
+// first of them, adding up quantities, prices and discounts. The per-unit
+// amounts of numbered items are worked out from the totals: the unit price
+// such receipts print is without VAT. Items without a number are left alone,
+// and so are those whose unit price differs: their number was misread.
+//
+// Call it after ApplyDiscounts, whose positions are those printed.
+func (a *ReceiptAnalysis) MergeRepeatedItems() {
+	merged := make([]ReceiptItem, 0, len(a.Items))
+	index := map[string]int{} // article number to its place in merged
+	for _, item := range a.Items {
+		item.ArticleNumber = strings.TrimSpace(item.ArticleNumber)
+		if item.ArticleNumber == "" {
+			merged = append(merged, item)
+			continue
+		}
+		i, seen := index[item.ArticleNumber]
+		if !seen {
+			index[item.ArticleNumber] = len(merged)
+			merged = append(merged, item)
+			continue
+		}
+		first := &merged[i]
+		if !sameUnitPrice(*first, item) {
+			merged = append(merged, item)
+			continue
+		}
+		first.Quantity = math.Round((first.Quantity+item.Quantity)*1000) / 1000
+		first.TotalPrice = float64(cents(first.TotalPrice)+cents(item.TotalPrice)) / 100
+		first.TotalDiscount = float64(cents(first.TotalDiscount)+cents(item.TotalDiscount)) / 100
+		first.NetPrice = float64(cents(first.NetPrice)+cents(item.NetPrice)) / 100
+		first.NetDiscount = float64(cents(math.Abs(first.NetDiscount))+cents(math.Abs(item.NetDiscount))) / 100
+		if first.Unit == "" {
+			first.Unit, first.UnitSize = item.Unit, item.UnitSize
+		}
+	}
+	for i := range merged {
+		item := &merged[i]
+		if item.ArticleNumber != "" && item.Quantity > 0 {
+			item.UnitPrice = float64(cents(item.TotalPrice/item.Quantity)) / 100
+			item.DiscountPerUnit = math.Round(item.TotalDiscount/item.Quantity*10000) / 10000
+		}
+	}
+	a.Items = merged
+}
+
+// sameUnitPrice reports whether two items cost the same per unit, give or
+// take the 3% that rounding makes on small weighed amounts.
+func sameUnitPrice(a, b ReceiptItem) bool {
+	x, y := a.TotalPrice*b.Quantity, b.TotalPrice*a.Quantity
+	return math.Abs(x-y) <= 0.03*math.Max(math.Abs(x), math.Abs(y))
+}
+
+// PageTotalMismatch compares the items' net amounts with the net total
+// printed on the page. A mismatch means a line was missed or misread. It is
+// never reported when no page total was read.
+func (a *ReceiptAnalysis) PageTotalMismatch() (itemsNet float64, mismatch bool) {
+	if a.PageNetTotal <= 0 {
+		return 0, false
+	}
+	var sum int64
+	for _, item := range a.Items {
+		sum += cents(item.NetPrice) - cents(math.Abs(item.NetDiscount))
+	}
+	return float64(sum) / 100, sum != cents(a.PageNetTotal)
 }
 
 // receiptTimeLayouts are the forms PurchasedAt is accepted in.

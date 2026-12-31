@@ -107,3 +107,108 @@ func TestReceiptSums(t *testing.T) {
 	assert.InDelta(t, 10.92, subtotal, 1e-9, "before discounts")
 	assert.InDelta(t, 1.3, discount, 1e-9)
 }
+
+// Metro prints a product again for every pack scanned, each with its own
+// discount line.
+func TestMergeRepeatedItems(t *testing.T) {
+	butter := ReceiptItem{ArticleNumber: "3800234243382", Name: "250Г КРАВЕ МАСЛО", Quantity: 1, UnitPrice: 2.12, TotalPrice: 2.54, TotalDiscount: 0.94, Category: "Butter"}
+	sized := butter
+	sized.Unit, sized.UnitSize = "kg", 0.25
+	a := ReceiptAnalysis{Items: []ReceiptItem{
+		butter,
+		{Name: "Торбичка", Quantity: 1, UnitPrice: 0.1, TotalPrice: 0.1},
+		sized,
+		{ArticleNumber: "5941000032774", Name: "230Г RUFFLES СО", Quantity: 4, UnitPrice: 2.33, TotalPrice: 11.20, TotalDiscount: 5},
+		{ArticleNumber: " 3800234243382 ", Name: "250Г КРАВЕ МАСЛО", Quantity: 1, UnitPrice: 2.12, TotalPrice: 2.54, TotalDiscount: 0.94},
+		{Name: "Торбичка", Quantity: 1, UnitPrice: 0.1, TotalPrice: 0.1},
+	}}
+	before, discountBefore := a.Sums()
+	a.MergeRepeatedItems()
+	require.Len(t, a.Items, 4, "items without an article number are never merged")
+
+	got := a.Items[0]
+	assert.Equal(t, "250Г КРАВЕ МАСЛО", got.Name)
+	assert.Equal(t, "Butter", got.Category)
+	assert.Equal(t, 3.0, got.Quantity)
+	assert.Equal(t, 7.62, got.TotalPrice)
+	assert.Equal(t, 2.82, got.TotalDiscount)
+	assert.Equal(t, 2.54, got.UnitPrice, "with VAT, not the printed net price")
+	assert.Equal(t, 0.94, got.DiscountPerUnit)
+	assert.Equal(t, "kg", got.Unit, "size taken from the line that has one")
+	assert.Equal(t, 0.25, got.UnitSize)
+
+	assert.Equal(t, "Торбичка", a.Items[1].Name, "order kept")
+	assert.Equal(t, 2.8, a.Items[2].UnitPrice, "a single line gets its VAT price too")
+	assert.Equal(t, 1.25, a.Items[2].DiscountPerUnit)
+
+	after, discountAfter := a.Sums()
+	assert.InDelta(t, before, after, 1e-9)
+	assert.InDelta(t, discountBefore, discountAfter, 1e-9)
+}
+
+func TestMergeRepeatedItemsWeighed(t *testing.T) {
+	a := ReceiptAnalysis{Items: []ReceiptItem{
+		{ArticleNumber: "04337125017603", Name: "ЯБЪЛКИ", Quantity: 0.838, TotalPrice: 0.66},
+		{ArticleNumber: "04337125017603", Name: "ЯБЪЛКИ", Quantity: 0.5, TotalPrice: 0.40},
+	}}
+	a.MergeRepeatedItems()
+	require.Len(t, a.Items, 1)
+	assert.Equal(t, 1.338, a.Items[0].Quantity)
+	assert.Equal(t, 0.79, a.Items[0].UnitPrice)
+}
+
+func TestMergeRepeatedItemsWithoutQuantity(t *testing.T) {
+	a := ReceiptAnalysis{Items: []ReceiptItem{{ArticleNumber: "1", UnitPrice: 2, TotalPrice: 2}}}
+	a.MergeRepeatedItems()
+	assert.Equal(t, 2.0, a.Items[0].UnitPrice, "nothing to divide by: left as read")
+}
+
+func TestApplyColumns(t *testing.T) {
+	a := ReceiptAnalysis{Items: []ReceiptItem{
+		{Name: "net discount", Quantity: 4, UnitsPerPack: 2, Packs: 4, NetPrice: 9.48, TotalPrice: 11.36, NetDiscount: 0.96, TotalDiscount: 0.96},
+		{Name: "right discount", Quantity: 1, UnitsPerPack: 1, Packs: 1, NetPrice: 9.32, TotalPrice: 11.20, NetDiscount: 4.16, TotalDiscount: 5},
+		{Name: "weighed", Quantity: 1, UnitsPerPack: 0.496, Packs: 1, NetPrice: 5.37, TotalPrice: 6.44},
+		{Name: "other store", Quantity: 2, TotalPrice: 3, TotalDiscount: 0.5},
+	}}
+	a.ApplyColumns()
+	assert.Equal(t, 8.0, a.Items[0].Quantity)
+	assert.Equal(t, 1.15, a.Items[0].TotalDiscount, "VAT added")
+	assert.Equal(t, 5.0, a.Items[1].TotalDiscount, "kept as printed")
+	assert.Equal(t, 0.496, a.Items[2].Quantity)
+	assert.Equal(t, 2.0, a.Items[3].Quantity)
+	assert.Equal(t, 0.5, a.Items[3].TotalDiscount)
+}
+
+func TestPageTotalMismatch(t *testing.T) {
+	a := ReceiptAnalysis{PageNetTotal: 4.55, Items: []ReceiptItem{
+		{ArticleNumber: "1", Quantity: 1, NetPrice: 2.12, NetDiscount: 0.78},
+		{ArticleNumber: "1", Quantity: 1, NetPrice: 2.12, NetDiscount: -0.78},
+		{ArticleNumber: "2", Quantity: 1, NetPrice: 1.87},
+	}}
+	a.MergeRepeatedItems()
+	require.Len(t, a.Items, 2)
+	sum, mismatch := a.PageTotalMismatch()
+	assert.False(t, mismatch, "merging keeps the net amounts")
+	assert.Equal(t, 4.55, sum)
+
+	a.Items = a.Items[:1]
+	sum, mismatch = a.PageTotalMismatch()
+	assert.True(t, mismatch, "a lost line")
+	assert.Equal(t, 2.68, sum)
+
+	a.PageNetTotal = 0
+	_, mismatch = a.PageTotalMismatch()
+	assert.False(t, mismatch, "no page total printed (other stores)")
+}
+
+// A number partly covered in the photo can be read as another product's.
+func TestMergeRepeatedItemsKeepsDifferentPricesApart(t *testing.T) {
+	a := ReceiptAnalysis{Items: []ReceiptItem{
+		{ArticleNumber: "202262630", Name: "276Г МИЛКА", Quantity: 1, UnitPrice: 2.74, TotalPrice: 3.29},
+		{ArticleNumber: "202262630", Name: "90Г МИЛКА", Quantity: 2, UnitPrice: 1.74, TotalPrice: 4.18},
+	}}
+	a.MergeRepeatedItems()
+	require.Len(t, a.Items, 2)
+	assert.Equal(t, 3.29, a.Items[0].UnitPrice)
+	assert.Equal(t, 2.09, a.Items[1].UnitPrice)
+}

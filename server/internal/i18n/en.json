@@ -237,6 +237,7 @@
   "receipt.subtotal": "Items",
   "receipt.discounts": "Discounts",
   "receipt.total": "Total paid",
+  "receipt.total_mismatch": "The items add up to %s before VAT, but the page total is %s. An item may be missing or misread.",
   "receipt.store_unknown": "Receipt",
   "nav.bills": "Bills",
   "bills.title": "Bills",

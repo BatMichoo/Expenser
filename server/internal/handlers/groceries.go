@@ -321,6 +321,7 @@ func (h *GroceriesHandler) renderReceiptReview(c *gin.Context, analysis *models.
 	}
 	subtotal, discount := analysis.Sums()
 	purchasedAt, _ := analysis.PurchaseTime(time.Now())
+	itemsNet, mismatch := analysis.PageTotalMismatch()
 	items := make([]models.ReceiptItem, len(analysis.Items))
 	for i, item := range analysis.Items {
 		item.Unit, item.UnitSize = receiptItemSize(item)
@@ -334,6 +335,9 @@ func (h *GroceriesHandler) renderReceiptReview(c *gin.Context, analysis *models.
 		"Subtotal":    subtotal,
 		"Discount":    discount,
 		"Total":       subtotal - discount,
+		"Mismatch":    mismatch,
+		"ItemsNet":    itemsNet,
+		"PageNet":     analysis.PageNetTotal,
 		"Categories":  categories,
 		"Lang":        currentLang(c),
 	})
