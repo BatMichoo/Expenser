@@ -1486,6 +1486,12 @@ tr:hover .row-actions,
   border-bottom: 1px solid var(--bg-dark);
 }
 
+/* Browsers give a <dialog> black text instead of the page's colour, which is
+   unreadable in the dark theme. */
+#sheet {
+  color: var(--text);
+}
+
 .sheet .new-expense-form {
   gap: 1rem;
   padding: 1.1rem 1.25rem 0;
